@@ -1,0 +1,427 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T20:49:45Z",
+  "title": "Design System: MongoDB Murder Mystery",
+  "extensions": {
+    "colorMeta": {
+      "forest-green": {
+        "role": "primary",
+        "displayName": "Forest Green",
+        "canonical": "#00684a",
+        "tonalRamp": [
+          "#c6fde4",
+          "#abe7cc",
+          "#8dceb1",
+          "#66b091",
+          "#3e9272",
+          "#267357",
+          "#064f38",
+          "#002e1c"
+        ]
+      },
+      "spring-green": {
+        "role": "primary",
+        "displayName": "Spring Green",
+        "canonical": "#00ed64",
+        "tonalRamp": [
+          "#9cffb0",
+          "#7af793",
+          "#4dde72",
+          "#00c046",
+          "#00a203",
+          "#008000",
+          "#005900",
+          "#003500"
+        ]
+      },
+      "field-green": {
+        "role": "primary",
+        "displayName": "Field Green",
+        "canonical": "#266133",
+        "tonalRamp": [
+          "#d1fbd6",
+          "#b8e5bd",
+          "#9bcca2",
+          "#78ae80",
+          "#55905f",
+          "#3d7146",
+          "#214d2a",
+          "#062c10"
+        ]
+      },
+      "field-green-deep": {
+        "role": "primary",
+        "displayName": "Field Green Deep",
+        "canonical": "#1b4a27",
+        "tonalRamp": [
+          "#d6f9db",
+          "#bde3c3",
+          "#a1caa8",
+          "#7fab87",
+          "#5e8e67",
+          "#456f4d",
+          "#284c30",
+          "#0d2b15"
+        ]
+      },
+      "warm-paper": {
+        "role": "neutral",
+        "displayName": "Warm Paper",
+        "canonical": "#fffbf4",
+        "tonalRamp": [
+          "#f2eee7",
+          "#dbd7d0",
+          "#c1bdb7",
+          "#a29e97",
+          "#838079",
+          "#66635d",
+          "#45423c",
+          "#26241f"
+        ]
+      },
+      "slate-ink": {
+        "role": "neutral",
+        "displayName": "Slate Ink",
+        "canonical": "#001e2b",
+        "tonalRamp": [
+          "#dbf3ff",
+          "#c2dce9",
+          "#a7c3d1",
+          "#86a4b3",
+          "#658696",
+          "#4c6876",
+          "#2f4652",
+          "#142730"
+        ]
+      },
+      "evergreen": {
+        "role": "neutral",
+        "displayName": "Evergreen",
+        "canonical": "#023430",
+        "tonalRamp": [
+          "#d6f6f2",
+          "#bde0db",
+          "#a1c7c2",
+          "#7fa8a3",
+          "#5d8a85",
+          "#446c67",
+          "#284946",
+          "#0d2927"
+        ]
+      },
+      "evidence-tint": {
+        "role": "neutral",
+        "displayName": "Evidence Tint",
+        "canonical": "#d8f0cf",
+        "tonalRamp": [
+          "#e4f4de",
+          "#ccdec5",
+          "#b1c4aa",
+          "#91a68a",
+          "#72886a",
+          "#576a50",
+          "#384832",
+          "#1c2817"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#cccccc",
+        "tonalRamp": [
+          "#eeeeee",
+          "#d7d7d7",
+          "#bebebe",
+          "#9e9e9e",
+          "#808080",
+          "#636363",
+          "#424242",
+          "#242424"
+        ]
+      },
+      "clue-mint": {
+        "role": "tertiary",
+        "displayName": "Clue Mint",
+        "canonical": "#e6f9ee",
+        "tonalRamp": [
+          "#e5f2eb",
+          "#cedbd3",
+          "#b3c2b9",
+          "#93a39a",
+          "#74857b",
+          "#59675f",
+          "#39463f",
+          "#1d2721"
+        ]
+      },
+      "clue-border": {
+        "role": "tertiary",
+        "displayName": "Clue Border",
+        "canonical": "#00a35c",
+        "tonalRamp": [
+          "#b4ffcf",
+          "#97efb5",
+          "#74d699",
+          "#45b876",
+          "#009a54",
+          "#00793c",
+          "#005421",
+          "#003107"
+        ]
+      },
+      "clue-ink": {
+        "role": "tertiary",
+        "displayName": "Clue Ink",
+        "canonical": "#0b3d20",
+        "tonalRamp": [
+          "#d6f9df",
+          "#bde3c7",
+          "#a1caac",
+          "#7fab8b",
+          "#5d8d6c",
+          "#446e51",
+          "#284b33",
+          "#0d2b18"
+        ]
+      },
+      "caution-cream": {
+        "role": "tertiary",
+        "displayName": "Caution Cream",
+        "canonical": "#fff3cd",
+        "tonalRamp": [
+          "#f6eed5",
+          "#e0d7bc",
+          "#c7bea0",
+          "#a89e7e",
+          "#8b805d",
+          "#6c6345",
+          "#4a4229",
+          "#2a240f"
+        ]
+      },
+      "caution-border": {
+        "role": "tertiary",
+        "displayName": "Caution Border",
+        "canonical": "#c79100",
+        "tonalRamp": [
+          "#ffe9a2",
+          "#fbd184",
+          "#e3b660",
+          "#c6952c",
+          "#aa7500",
+          "#875900",
+          "#603900",
+          "#3b1b00"
+        ]
+      },
+      "caution-ink": {
+        "role": "tertiary",
+        "displayName": "Caution Ink",
+        "canonical": "#3b2f00",
+        "tonalRamp": [
+          "#f8efce",
+          "#e2d7b5",
+          "#c9be98",
+          "#aa9e75",
+          "#8d8054",
+          "#6e633c",
+          "#4b4221",
+          "#2b2308"
+        ]
+      },
+      "result-border": {
+        "role": "neutral",
+        "displayName": "Result Border",
+        "canonical": "#1c873c",
+        "tonalRamp": [
+          "#c1ffc9",
+          "#a5ecaf",
+          "#86d392",
+          "#5eb56e",
+          "#32974b",
+          "#187734",
+          "#005219",
+          "#003001"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The site title only (Young Serif, one weight)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section headings and the tagline."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Lesson sub-headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All reading text (Atkinson Hyperlegible Next)."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Navigation, buttons and small card titles."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Editor, results and inline code (JetBrains Mono)."
+      }
+    },
+    "shadows": [
+      {
+        "name": "query-card",
+        "value": "0 2px 5px rgba(0,0,0,0.1)",
+        "purpose": "The one soft shadow, on the working query card."
+      },
+      {
+        "name": "field-inset",
+        "value": "inset 0 1px 3px rgba(0,0,0,0.1)",
+        "purpose": "Inset depth in white input wells."
+      }
+    ],
+    "motion": [
+      {
+        "name": "color-fade",
+        "value": "0.3s ease",
+        "purpose": "Hover color changes on nav and links; disabled under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "480px"
+      },
+      {
+        "name": "tablet",
+        "value": "768px"
+      },
+      {
+        "name": "desktop",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Solid Field Green action (RUN, ASK, RESET).",
+      "html": "<button class=\"ds-btn\">RUN</button>",
+      "css": ".ds-btn{background:#266133;color:#fff;border:none;border-radius:4px;padding:8px 16px;font:700 1rem/1.4 var(--font-body,'Atkinson Hyperlegible Next',Arial,sans-serif);cursor:pointer;transition:background .2s}.ds-btn:hover{background:#1b4a27}.ds-btn:focus-visible{outline: 3px solid var(--nav-active-bg-color, #00ed64); outline-offset: 2px;}"
+    },
+    {
+      "name": "Text Action",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Underlined link-colored action for secondary controls (Copy, Table view, Show hint).",
+      "html": "<button class=\"ds-link-btn\">Show hint 1 of 3</button>",
+      "css": ".ds-link-btn{background:none;border:none;padding:0;color:var(--link-color,#00684a);text-decoration:underline;font:inherit;cursor:pointer}.ds-link-btn:focus-visible{outline: 3px solid var(--nav-active-bg-color, #00ed64); outline-offset: 2px;}"
+    },
+    {
+      "name": "Query Field",
+      "kind": "input",
+      "refersTo": "query-card",
+      "description": "White code well: the editor and the plain-English question field.",
+      "html": "<textarea class=\"ds-field\" rows=\"3\">db.crime.find({ \"city\": \"MongoDB City\" })</textarea>",
+      "css": ".ds-field{width:100%;box-sizing:border-box;background:#fff;color:#000;border:1px solid #ccc;border-radius:6px;padding:10px;font:400 15px/1.4 var(--font-mono,'JetBrains Mono',Menlo,monospace);resize:none;box-shadow:inset 0 1px 3px rgba(0,0,0,.1)}.ds-field:focus{border-color:#33c24b;outline:none;box-shadow:inset 0 1px 3px rgba(0,0,0,.1),0 0 5px rgba(102,175,233,.5)}"
+    },
+    {
+      "name": "Navigation Link",
+      "kind": "nav",
+      "refersTo": "nav-link-active",
+      "description": "Top navigation; the current page is a Spring Green fill with Slate Ink text.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\">Home</a><a href=\"#\" class=\"ds-active\">Walkthrough</a><a href=\"#\">About</a></nav>",
+      "css": ".ds-nav{display:flex;font:400 14px/1.4 var(--font-body,Arial,sans-serif)}.ds-nav a{padding:.5rem 1rem;color:var(--text-color,#000);text-decoration:none;border-left:1px solid #00684a}.ds-nav a:first-child{border-left:0}.ds-nav a:hover{background:rgba(0,122,69,.1);color:#00684a}.ds-nav a.ds-active{background:#00ed64;color:#001e2b}.ds-nav a:focus-visible{outline: 3px solid var(--nav-active-bg-color, #00ed64); outline-offset: 2px;}"
+    },
+    {
+      "name": "Example Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Pill that runs an example question.",
+      "html": "<button class=\"ds-chip\">Find all suspects and their details</button>",
+      "css": ".ds-chip{background:transparent;color:#00684a;border:1px solid #00684a;border-radius:999px;padding:.3rem .7rem;font:400 1rem/1.4 var(--font-body,Arial,sans-serif);cursor:pointer}.ds-chip:hover{background:#00ed64;color:#001e2b}.ds-chip:focus-visible{outline: 3px solid var(--nav-active-bg-color, #00ed64); outline-offset: 2px;}"
+    },
+    {
+      "name": "Query Card",
+      "kind": "card",
+      "refersTo": "query-card",
+      "description": "The working surface: title, editor, buttons and results on warm paper.",
+      "html": "<div class=\"ds-card\"><h3>Find the list of collections</h3><p>Click RUN to see them.</p></div>",
+      "css": ".ds-card{border:1px solid #ccc;border-radius:8px;padding:16px;max-width:600px;background:#fffbf4;color:#001e2b;box-shadow:0 2px 5px rgba(0,0,0,.1);font:400 1rem/1.6 var(--font-body,Arial,sans-serif)}.ds-card h3{margin:0 0 .5em;font-weight:700;color:#00684a}"
+    },
+    {
+      "name": "Clue Message",
+      "kind": "custom",
+      "refersTo": "clue-message",
+      "description": "Shown when a query matches a clue: what was found and what to do next.",
+      "html": "<div class=\"ds-clue\"><b>🎉 Clue found: the crime scene report</b><p>Read it closely, then look up the witnesses in the person collection.</p></div>",
+      "css": ".ds-clue{background:#e6f9ee;color:#0b3d20;border:1px solid #00a35c;border-radius:8px;padding:.75rem 1rem;font:400 1rem/1.6 var(--font-body,Arial,sans-serif)}.ds-clue p{margin:.4rem 0 0}"
+    },
+    {
+      "name": "Error Help",
+      "kind": "custom",
+      "refersTo": "error-help",
+      "description": "Plain explanation of what went wrong plus a concrete next step.",
+      "html": "<div class=\"ds-err\"><b>The filter could not be read.</b><p>💡 Check that braces and quotes are balanced.</p></div>",
+      "css": ".ds-err{background:#fff3cd;color:#3b2f00;border:1px solid #c79100;border-radius:8px;padding:.75rem 1rem;font:400 1rem/1.6 var(--font-body,Arial,sans-serif)}.ds-err p{margin:.4rem 0 0}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Case File",
+    "overview": "The whole product is a detective's folder you work out of: warm paper, forest-green ink, headings set like the cover of a pulp paperback, and the working material (queries, results, clues, notes) laid on top like annotated evidence. It is playful and plainspoken: light-hearted noir with clear, kind instructions, never menacing. MongoDB's greens carry the identity (Spring Green as the one bright accent, Forest and Field Green for ink and actions), on warm paper by day and slate by night.",
+    "keyCharacteristics": [
+      "Warm paper and forest-green ink in light; slate with spring-green ink in dark (both follow the system setting).",
+      "One display voice (Young Serif, a single weight) over one reading face (Atkinson Hyperlegible Next) and a code face (JetBrains Mono).",
+      "Flat surfaces, 1px hairlines, small radii (4px to 8px); a soft shadow only on the query card.",
+      "Spring Green is rare and meaningful: current location, focus, hover on a choice.",
+      "Feedback speaks plainly: clue messages say what was found and what to do next; errors say the problem and a way out."
+    ],
+    "rules": [
+      {
+        "name": "The One Bright Green Rule",
+        "body": "Spring Green marks position or focus, never decoration, and always carries Slate Ink text. If it appears more than twice on a screen, one of them is wrong.",
+        "section": "colors"
+      },
+      {
+        "name": "The Paper, Not White Rule",
+        "body": "The page is Warm Paper (or Slate at night); only inputs and the code editor are pure white, so the entry fields read as writable.",
+        "section": "colors"
+      },
+      {
+        "name": "The Single Weight Rule",
+        "body": "Young Serif has one weight. Headings never ask for bold; emphasis inside serif text is a rule (underline), not synthetic bold.",
+        "section": "typography"
+      },
+      {
+        "name": "The Prose Is Not Code Rule",
+        "body": "Monospace appears only for code, queries, results and ids. Plain-English fields use the body face.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-By-Default Rule",
+        "body": "Surfaces carry no shadow at rest; only the query card has one, and nothing gains one on hover.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do set every heading in Young Serif at weight 400 and body in Atkinson; put queries, results and ids in JetBrains Mono.",
+      "Do put Slate Ink (#001e2b) text on Spring Green fills and white on Field/Forest greens; keep contrast at WCAG AA or better in both themes.",
+      "Do show a 3px Spring Green focus outline on every interactive element and keep everything operable by keyboard.",
+      "Do keep surfaces flat with 1px hairlines and 4px to 8px radii; use the tinted message boxes for feedback.",
+      "Do give every control a visible name and every image its dimensions so nothing shifts as fonts and images load."
+    ],
+    "donts": [
+      "Don't use bold on Young Serif or put emphasis in the serif as faux bold.",
+      "Don't use monospace for prose, buttons or plain-English fields.",
+      "Don't add a one-sided colored bar to a box, gradient text, glassmorphism, or a hard offset shadow.",
+      "Don't use Spring Green as a decorative fill or with white or green text on it.",
+      "Don't shrink body text below 16px on phones, and don't introduce a fourth font family.",
+      "Don't imply the product is an official MongoDB property in styling or copy (it is MongoDB-themed, personal)."
+    ]
+  }
+}
