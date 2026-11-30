@@ -41,6 +41,9 @@ export function createEditor({ parent, doc, label, onRun }) {
       EditorView.contentAttributes.of({ 'aria-label': label, 'aria-multiline': 'true' }),
       // Light green selection highlighting
       EditorView.theme({
+        // Same face, size and leading as the placeholder shown before this module loads (no shift when it swaps in)
+        '&': { fontSize: '15px' },
+        '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.4' },
         '&.cm-focused .cm-selectionBackground, ::selection': { backgroundColor: '#d8f0cf !important' },
         '.cm-selectionBackground': { backgroundColor: '#d8f0cf !important' },
       }),

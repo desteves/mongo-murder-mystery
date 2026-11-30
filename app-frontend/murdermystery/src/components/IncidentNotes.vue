@@ -158,7 +158,7 @@ onMounted(() => {
   background-color: #d8f0cfdf;
   color: var(--text-color);
   font-size: 1rem;
-  font-family: 'Courier New', Courier, monospace;
+  font-family: var(--font-body);
   resize: vertical;
   min-height: 12rem;
   outline: none;

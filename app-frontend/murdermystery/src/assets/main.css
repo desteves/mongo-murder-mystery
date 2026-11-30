@@ -1,5 +1,67 @@
 @import './base.css';
 
+/* Type system. Three self-hosted families (latin subset WOFF2, ~100 kB in total, the mono only downloads when code is shown):
+   Atkinson Hyperlegible Next: body and UI. Designed for low vision, so it carries the WCAG commitment and stays legible at 16px.
+   Young Serif: the voice. One warm, chunky weight for the site title and section headings (a pulp-paperback case file).
+   JetBrains Mono: queries, results and inline code, where l/1/I and 0/O must be told apart (ObjectIds, names, numbers). */
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('/fonts/atkinson-hyperlegible-next-latin-wght-v1.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Young Serif';
+  src: url('/fonts/young-serif-latin-400-v1.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/jetbrains-mono-latin-wght-v1.woff2') format('woff2');
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Metric-compatible fallbacks: the system font is scaled to the web font's metrics so the swap does not move the layout. */
+@font-face {
+  font-family: 'Atkinson Fallback';
+  src: local('Arial');
+  size-adjust: 99.6%;
+  ascent-override: 98.8%;
+  descent-override: 31.73%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Young Serif Fallback';
+  src: local('Georgia');
+  size-adjust: 114.63%;
+  ascent-override: 91.25%;
+  descent-override: 31.93%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'JetBrains Fallback';
+  src: local('Courier New');
+  size-adjust: 99.98%;
+  ascent-override: 102.02%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+
+:root {
+  --font-body: 'Atkinson Hyperlegible Next', 'Atkinson Fallback', system-ui, sans-serif;
+  --font-display: 'Young Serif', 'Young Serif Fallback', Georgia, serif;
+  --font-mono: 'JetBrains Mono', 'JetBrains Fallback', ui-monospace, Menlo, Consolas, monospace;
+}
+
 /* Root Variables for Colors */
 :root {
 
@@ -52,7 +114,7 @@
 body {
   background-color: var(--body-bg);
   color: var(--text-color);
-  font-family: Arial, sans-serif;
+  font-family: var(--font-body);
   font-size: 16px;
   /* Base font size for body text */
   line-height: 1.6;
@@ -251,8 +313,8 @@ header {
   width: 100%;
   height: calc(1em * 4 + 20px);
   margin-top: 8px;
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 18px;
+  font-family: var(--font-body);
+  font-size: 1.1rem;
   line-height: 1.5;
   padding: 10px;
   border-radius: 6px;
@@ -276,7 +338,7 @@ header {
   background-color: #f8f9fa;
   border-radius: 3px;
   border: 1px solid #1c873c;
-  font-family: 'Courier New', Courier, monospace;
+  font-family: var(--font-mono);
   font-size: 14px;
   color: #333;
   white-space: pre-wrap;
@@ -333,7 +395,7 @@ header {
 pre {
   padding: 15px;
   border-radius: 5px;
-  font-family: 'Courier New', Courier, monospace;
+  font-family: var(--font-mono);
   white-space: pre-wrap;
   word-wrap: break-word;
   line-height: 1.5;
@@ -439,7 +501,7 @@ main:focus {
   list-style: none !important;
   margin: 0 !important;
   padding: 0 !important;
-  font-family: 'Courier New', monospace !important;
+  font-family: var(--font-mono) !important;
 }
 
 .cm-tooltip-autocomplete ul li {
@@ -663,4 +725,71 @@ i {
   .item-title {
     font-size: 20px;
   }
+}
+
+/* Display voice: Young Serif has a single weight, so headings must not ask for bold (the browser would fake it). */
+h1,
+h2,
+.site-title,
+.item-title,
+.subtitle {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.site-title,
+.item-title {
+  text-wrap: balance;
+}
+
+/* Emphasis inside the serif title is carried by a rule, not by synthetic bold. */
+.subtitle b {
+  font-weight: 400;
+  text-decoration: underline;
+  text-decoration-thickness: 0.07em;
+  text-underline-offset: 0.18em;
+}
+
+h3 {
+  font-family: var(--font-body);
+  font-weight: 700;
+}
+
+code,
+kbd {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+/* The editor and the placeholder it replaces share one face, size and leading, so loading it does not shift anything. */
+.cm-editor,
+.cm-editor .cm-scroller,
+.cm-editor .cm-content,
+.cm-editor .cm-gutters {
+  font-family: var(--font-mono);
+  font-size: 15px;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+/* The 50px title and 30px tagline are too big on a phone (three lines): scale them with the viewport. */
+.site-title {
+  font-size: clamp(2.25rem, 9vw, 3.125rem);
+  line-height: 1.1;
+}
+
+.subtitle {
+  font-size: clamp(1.4rem, 6vw, 1.875rem);
+  line-height: 1.25;
+}
+
+/* Grid children default to min-width:auto, so one wide child (a nowrap step list, a long code line) would widen the whole page
+   and make it scroll sideways on a phone. Let the column shrink and the wide child scroll inside itself. */
+#app > main,
+#app > header {
+  min-width: 0;
 }

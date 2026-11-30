@@ -291,7 +291,7 @@ export default {
 </script>
 
 <style scoped>
-.editor-placeholder { margin: 0; padding: 0.4rem 0.6rem 0.4rem 2.5rem; min-height: 96px; background: #fff; color: #000; font-family: 'Courier New', Courier, monospace; font-size: 14px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 4px; cursor: text; }
+.editor-placeholder { margin: 0; padding: 0.4rem 0.6rem 0.4rem 2.5rem; min-height: 96px; background: #fff; color: #000; font-family: var(--font-mono); font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 4px; cursor: text; }
 .run-hint { margin-left: 0.5rem; font-size: 0.85rem; opacity: 0.8; }
 kbd { border: 1px solid #999; border-radius: 3px; padding: 0 0.3rem; font-size: 0.8rem; background: #f4f4f4; color: #222; }
 .clue-message { margin-top: 1rem; padding: 0.75rem 1rem; border-radius: 8px; background: #e6f9ee; color: #0b3d20; border: 1px solid #00a35c; }

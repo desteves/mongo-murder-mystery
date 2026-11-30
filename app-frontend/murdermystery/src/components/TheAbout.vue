@@ -72,7 +72,7 @@ const introCourseUrl = withUtm('https://learn.mongodb.com/learning-paths/introdu
     <ul>
       <li>The query box accepts a <b>small, read-only subset</b> of mongosh (finds, counts, distinct and a few helpers).
         It is deliberately limited and does not reflect everything MongoDB can do.</li>
-      <li>The solution is stored separately and can only be <i>checked</i> against a name you suggest. Neither the query box nor
+      <li>The solution is stored separately and can only be checked against a name you suggest. Neither the query box nor
         the AI agent can read it.</li>
       <li><b>Privacy:</b> there are no accounts. Queries and AI prompts are logged on the server for debugging and abuse
         prevention. AI conversations are kept under a random id stored in your browser (so the agent remembers the

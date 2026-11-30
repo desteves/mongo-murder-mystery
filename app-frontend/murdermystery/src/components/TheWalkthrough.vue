@@ -110,7 +110,7 @@
       horrendous murders Jack has committed.
     </div>
     <br />
-    <div style="background-color: #f5f5f5; padding: 1rem; border-radius: 4px; border: 1px solid #ddd; font-family: 'Courier New', monospace; font-size: 0.9rem;">
+    <div style="background-color: #f5f5f5; padding: 1rem; border-radius: 4px; border: 1px solid #ddd; font-family: var(--font-mono); font-size: 0.9rem;">
       <pre style="margin: 0; white-space: pre-wrap; word-wrap: break-word;">{
   "name": "Jack the Ripper",
   "active_year": 1888,
@@ -311,7 +311,7 @@
     included in the results.
 
     <MongoQueryPromptAuto title="Show me thefts in Chicago."
-      subtitle="Notice that when querying for text values, you must match the data as it is in the database. Try changing 'Chicago' to 'chicago' and running the query. Then, see if you can edit this query to find the very first clue based on the items you vaguely remebered from way at the top above (💀🗓️📍)."
+      subtitle="Notice that when querying for text values, you must match the data as it is in the database. Try changing 'Chicago' to 'chicago' and running the query. Then, see if you can edit this query to find the very first clue based on the items you vaguely remembered from way at the top above (💀🗓️📍)."
       preFilledText='db.crime.find({ "type": "theft", "city": "Chicago" })' />
 
     Feeling super stuck? Re-read <a href="#plot"> <b>the plot</b> </a> or
@@ -336,7 +336,7 @@
     if a value is represented in all
     lowercase or all UPPERCASE or a MiXtUrE of letters. MongoDB can handle all these. It has special search
     capabilities to
-    represent these uncertaintites via a regex pattern.
+    represent these uncertainties via a regex pattern.
     <br /><br />
     A <b>regex pattern</b> is a special filter with complex rules for how a value can look like. For example, I
     can
@@ -347,7 +347,7 @@
     Important: When using regex patterns, don't enclose it with &quot; Instead, we'll use the forward slash symbol, /
     <br /><br />
     For our crime-solving purposes, we'll focus on creating patterns to match letters and numbers only (Sorry,
-    no emojis this time). Each number and letter is refered to as a character. Here are three popular regex patterns:
+    no emojis this time). Each number and letter is referred to as a character. Here are three popular regex patterns:
     <br /><br />
     <ul>
       <li> The <code>/abc/</code> pattern matches all values that have 'abc' in it. You can substitute 'abc' with any
@@ -362,7 +362,7 @@
       </li>
       <li> The
         <code>$</code> pattern indicates the value should end with the
-        preceeding letters and numbers. For example, <code>/e$/</code> would match 'Jane' and 'Sue' but not 'John'
+        preceding letters and numbers. For example, <code>/e$/</code> would match 'Jane' and 'Sue' but not 'John'
         or
         'Jenny'.
       </li>
@@ -490,7 +490,7 @@
       <a href="#clue-one">🪪 Identify the witnesses</a>
     </h2>
     By now, you know enough MongoDB to identify the witnesses. Give it a try!
-    <MongoQueryPromptAuto title="Write a query that identifies one of the witnessness."
+    <MongoQueryPromptAuto title="Write a query that identifies one of the witnesses."
       subtitle="There's more than one way to do it, if you get the correct name, you'll see a congratulatory message. After you identified one of the witnesses, go ahead, update your query and identify the second witness. Ensure your results only return 1 document at a time and show the name field!" />
     Feeling super duper stuck? <button type="button" class="boldlink hint-toggle" :aria-expanded="hintTwoVisible" @click="toggleHintTwo">
       {{ hintTwoVisible ? 'Hide Hint' : 'Show Hint' }}
@@ -642,8 +642,9 @@ a {
 
 .objectives {
   margin: 0.5rem 0 1rem;
-  padding: 0.5rem 0.75rem;
-  border-left: 4px solid var(--link-color);
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--link-color);
+  border-radius: 8px;
   background: rgba(0, 237, 100, 0.08);
 }
 
