@@ -1,9 +1,13 @@
 import { fileURLToPath, URL } from 'node:url';
 import process from 'node:process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import vueDevTools from 'vite-plugin-vue-devtools';
+
+import { ROUTES, renderHeadHtml, HEAD_START, HEAD_END } from './src/lib/seo.js';
 
 const isProd = process.env.NODE_ENV === 'production';
 
@@ -30,6 +34,36 @@ function inlineEntryCss() {
   };
 }
 
+
+// Per-route <head> (title, description, canonical, Open Graph, JSON-LD) in the served HTML. The SPA shell is the same for every
+// route, so without this crawlers that do not run JavaScript see the homepage's tags on every page. The home tags are injected
+// into index.html; each other route gets a copy (dist/walkthrough.html, ...) with its own tags, which nginx serves for that path.
+function seoHead() {
+  const block = (route) => `${HEAD_START}\n    ${renderHeadHtml(route)}\n    ${HEAD_END}`;
+  let outDir = 'dist';
+  return {
+    name: 'seo-head',
+    configResolved(config) {
+      outDir = config.build.outDir;
+    },
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (html) => html.replace('<!--seo-head-->', () => block('/')),
+    },
+    closeBundle() {
+      const index = join(outDir, 'index.html');
+      if (!existsSync(index)) return;
+      const html = readFileSync(index, 'utf8');
+      const re = new RegExp(`${HEAD_START}[\\s\\S]*?${HEAD_END}`);
+      if (!re.test(html)) throw new Error('seo-head: markers missing from dist/index.html');
+      for (const route of Object.keys(ROUTES)) {
+        if (route === '/') continue;
+        writeFileSync(join(outDir, `${route.slice(1)}.html`), html.replace(re, () => block(route)));
+      }
+    },
+  };
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   server: {
@@ -49,6 +83,7 @@ export default defineConfig({
       }
     }),
     !isProd && vueDevTools(),
+    seoHead(),
     inlineEntryCss(),
   ].filter(Boolean),
   // Optimize dependency pre-bundling

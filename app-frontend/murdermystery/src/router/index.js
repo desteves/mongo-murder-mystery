@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
+import { applyHead, normalizeRoute } from '../lib/seo.js'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -27,6 +28,12 @@ const router = createRouter({
       name: 'AI Track',
       component: () => import('../views/AiView.vue'),
     },
+    {
+      // Anything else is a real "not found" page (noindex). nginx answers these paths with status 404 and this same app shell.
+      path: '/:pathMatch(.*)*',
+      name: 'NotFound',
+      component: () => import('../views/NotFoundView.vue'),
+    },
   ],
   scrollBehavior(to) {
     if (to.hash) {
@@ -40,6 +47,11 @@ const router = createRouter({
       behavior: 'smooth',
     };
   }
+})
+
+// Keep title, description, canonical, Open Graph and JSON-LD in step with the route (the build already ships them per route).
+router.afterEach((to) => {
+  applyHead(to.name === 'NotFound' ? null : normalizeRoute(to.path))
 })
 
 export default router
