@@ -14,10 +14,11 @@ jest.mock('./memory', () => ({
   getRecentContext: jest.fn(() => [])
 }));
 
-describe('runAgent MCP tool dispatch', () => {
+describe('runAgentStream MCP tool dispatch', () => {
   let server;
-  let runAgent;
+  let runAgentStream;
   const mcpRequests = []; // every tools/call the fake MCP server receives
+  let connectRefused = false; // makes the fake `connect` tool answer with an error, like a bad connection string
 
   beforeAll((done) => {
     // Fake MCP server: answers initialize with a session id and records tool calls
@@ -39,7 +40,9 @@ describe('runAgent MCP tool dispatch', () => {
             sessionHeader: req.headers['mcp-session-id']
           });
           // MCP server v3: `connect` hands back a connectionId that every data tool must send
-          const result = msg.params.name === 'connect'
+          const result = msg.params.name === 'connect' && connectRefused
+            ? { isError: true, content: [{ type: 'text', text: 'You need to connect to a MongoDB instance' }] }
+            : msg.params.name === 'connect'
             ? { content: [{ type: 'text', text: 'Your connectionId is "conn-123"' }], structuredContent: { connectionId: 'conn-123' } }
             : { content: [{ type: 'text', text: '[]' }] };
           res.end(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result }));
@@ -55,7 +58,7 @@ describe('runAgent MCP tool dispatch', () => {
       process.env.MCP_ID_TOKEN_AUDIENCE = process.env.MCP_SERVER_URL; // localhost -> no Google auth
       process.env.MDB_MCP_CONNECTION_STRING = 'mongodb://127.0.0.1:27017/mmm_AI';
       process.env.OPENAI_API_KEY = 'test-openai-key';
-      runAgent = require('./agent').runAgent; // env is read at require time
+      runAgentStream = require('./agent').runAgentStream; // env is read at require time
       done();
     });
   });
@@ -86,11 +89,14 @@ describe('runAgent MCP tool dispatch', () => {
         choices: [{ message: { content: 'final answer' } }]
       });
 
-    const { reply, queries } = await runAgent('who is the suspect?');
+    const events = [];
+    const { reply, queries } = await runAgentStream({ prompt: 'who is the suspect?', threadId: null, emit: (e) => events.push(e) });
 
     expect(reply).toBe('final answer');
     // the UI shows what the agent ran
     expect(queries).toEqual([expect.objectContaining({ tool: 'find', collection: 'person', isError: false })]);
+    // ...and the stream announces it as evidence
+    expect(events.find((e) => e.type === 'STATE_DELTA').delta[0].value).toMatchObject({ tool: 'find', collection: 'person' });
 
     // The find tool call must reach the MCP server, bound to the established session
     const findCall = mcpRequests.find((r) => r.tool === 'find');
@@ -104,5 +110,18 @@ describe('runAgent MCP tool dispatch', () => {
     const toolMessage = secondCallMessages.find((m) => m.role === 'tool');
     expect(toolMessage).toBeDefined();
     expect(JSON.stringify(toolMessage.content)).not.toContain('MCP call failed');
+  });
+
+  test('a refused MCP connect fails the run with the reason, before any data tool is called', async () => {
+    connectRefused = true;
+    mcpRequests.length = 0;
+    try {
+      await expect(runAgentStream({ prompt: 'who is the suspect?', threadId: null, emit: () => {} })).rejects.toThrow(
+        /MCP connect failed: You need to connect/
+      );
+      expect(mcpRequests.some((r) => r.tool === 'find')).toBe(false);
+    } finally {
+      connectRefused = false;
+    }
   });
 });

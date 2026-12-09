@@ -156,7 +156,13 @@ async function ensureConnect(sessionId, signal) {
     throw new Error('MDB_MCP_CONNECTION_STRING is not configured.');
   }
   const result = await callMcp(sessionId, 'connect', { connectionString: MCP_CONNECTION_STRING }, signal);
-  return extractConnectionId(result);
+  const text = (result?.content || []).map((c) => c?.text || '').join(' ');
+  // A refused connection (bad credentials, network) must fail here, with the server's reason, not later as a confusing
+  // "connectionId: expected string" from every data tool.
+  if (result?.isError) throw new Error(`MCP connect failed: ${text.slice(0, 300)}`);
+  const connectionId = extractConnectionId(result);
+  if (!connectionId) logger.warn({ connectResult: text.slice(0, 300) }, 'MCP connect returned no connectionId');
+  return connectionId;
 }
 
 // MCP server >= 2 returns a connectionId from `connect` and requires it as an argument of every data tool.
@@ -533,18 +539,7 @@ async function runAgentStream({ prompt, threadId = null, runId = null, parentRun
   throw Object.assign(new Error(STEP_LIMIT_REPLY), { code: 'STEP_LIMIT', queries: queries.slice(0, 10) });
 }
 
-/** The original one-shot contract ({ reply, sessionId, queries }) on top of runAgentStream, until /agent is retired. */
-async function runAgent(prompt, userSessionId = null) {
-  try {
-    return await runAgentStream({ prompt, threadId: userSessionId });
-  } catch (err) {
-    if (err.code === 'STEP_LIMIT') return { reply: STEP_LIMIT_REPLY, sessionId: userSessionId, queries: err.queries || [] };
-    throw err;
-  }
-}
-
 module.exports = {
-  runAgent,
   runAgentStream,
   STEP_LIMIT_REPLY,
   toPlainHeaders,

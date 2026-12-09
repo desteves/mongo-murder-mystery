@@ -124,6 +124,10 @@ export default defineConfig({
           if (id.includes('node_modules/codemirror') || id.includes('node_modules/@codemirror')) {
             return 'vendor-editor';
           }
+          // The AG-UI client (and rxjs, fast-json-patch) load on demand, only when the AI panel is used
+          if (/node_modules\/(@ag-ui|rxjs|fast-json-patch|untruncate-json|compare-versions|uuid|zod)\//.test(id)) {
+            return 'vendor-agui';
+          }
           // Keep prismjs in main bundle to ensure proper initialization order
           if (id.includes('node_modules/axios')) {
             return 'vendor-utils';

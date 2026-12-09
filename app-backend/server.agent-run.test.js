@@ -4,7 +4,6 @@ const request = require('supertest');
 const { parseSse, assertAgUiStream } = require('./test-helpers/agui-conformance');
 
 jest.mock('./agent', () => ({
-  runAgent: jest.fn(),
   STEP_LIMIT_REPLY: 'Agent reached step limit without a final answer.',
   runAgentStream: jest.fn(async ({ emit }) => {
     emit({ type: 'STATE_SNAPSHOT', snapshot: { queries: [] } });

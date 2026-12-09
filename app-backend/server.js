@@ -4,8 +4,7 @@ const cors = require('cors');
 const crypto = require('crypto');
 const helmet = require('helmet');
 const helpers = require('./helpers');
-const { runAgent } = require('./agent');
-const { createAgentRunHandler, MAX_PROMPT_LENGTH } = require('./agent-run');
+const { createAgentRunHandler } = require('./agent-run');
 const { getLlmConfig } = require('./llm');
 const { toEjsonString } = require('./ejson');
 const rateLimit = require('express-rate-limit');
@@ -215,38 +214,6 @@ app.get('/eval', evalLimiter, async (req, res) => {
 
 const requiredAgentEnvs = ['MDB_MCP_CONNECTION_STRING', 'MCP_SERVER_URL'];
 const getMissingAgentEnvs = () => [...getLlmConfig().missing, ...requiredAgentEnvs.filter((key) => !process.env[key])];
-
-app.post('/agent', agentLimiter, agentDailyLimiter, async (req, res) => {
-  try {
-    const prompt = req.body?.prompt;
-    const sessionId = req.body?.sessionId;
-
-    if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
-      return res.status(400).json({ err: 'Missing prompt' });
-    }
-    if (prompt.length > MAX_PROMPT_LENGTH) {
-      return res.status(400).json({ err: `Prompt too long (max ${MAX_PROMPT_LENGTH} characters).` });
-    }
-
-    // Session ID is optional but recommended
-    if (sessionId && typeof sessionId !== 'string') {
-      return res.status(400).json({ err: 'Invalid sessionId format' });
-    }
-
-    const missing = getMissingAgentEnvs();
-    if (missing.length) {
-      req.log.error({ missing }, 'Agent envs missing');
-      return res.status(503).json({ err: `Agent unavailable. Missing envs: ${missing.join(', ')}` });
-    }
-
-    const { reply, sessionId: returnedSessionId, queries } = await runAgent(prompt.trim(), sessionId);
-    req.log.info({ promptLength: prompt.length, sessionId: returnedSessionId }, 'Agent request completed');
-    return res.status(200).json({ reply, sessionId: returnedSessionId, queries: queries || [] });
-  } catch (error) {
-    req.log.error({ error: error.message }, 'Agent error');
-    return res.status(500).json({ err: error.message || 'Agent failed' });
-  }
-});
 
 // The agent over AG-UI: POST a RunAgentInput, receive a stream of events (see agent-run.js and agui.js).
 app.post('/agent/run', agentLimiter, agentDailyLimiter, createAgentRunHandler({ getMissingEnvs: getMissingAgentEnvs }));
