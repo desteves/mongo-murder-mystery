@@ -2,6 +2,7 @@ const OpenAI = require('openai');
 const { GoogleAuth } = require('google-auth-library');
 const logger = require('./logger');
 const { storeConversation, getRecentContext } = require('./memory');
+const { events, truncate, newId } = require('./agui');
 
 const MCP_SERVER_URL = process.env.MCP_SERVER_URL || 'http://localhost:3001/mcp';
 const MCP_ID_TOKEN_AUDIENCE = process.env.MCP_ID_TOKEN_AUDIENCE || MCP_SERVER_URL;
@@ -56,11 +57,12 @@ async function getMcpAuthHeaders() {
   }
 }
 
-async function initSession() {
+async function initSession(signal) {
   const authHeaders = await getMcpAuthHeaders();
   logger.info({ url: MCP_SERVER_URL }, 'Initializing MCP session');
   const res = await fetch(MCP_SERVER_URL, {
     method: 'POST',
+    signal,
     headers: {
       ...baseMcpHeaders,
       ...authHeaders
@@ -89,11 +91,12 @@ async function initSession() {
   return sessionId;
 }
 
-async function callMcp(sessionId, toolName, args) {
+async function callMcp(sessionId, toolName, args, signal) {
   // console.log('[agent] calling MCP tool', toolName, 'args:', args);
   const authHeaders = await getMcpAuthHeaders();
   const res = await fetch(MCP_SERVER_URL, {
     method: 'POST',
+    signal,
     headers: {
       ...baseMcpHeaders,
       ...authHeaders,
@@ -148,11 +151,11 @@ async function callMcp(sessionId, toolName, args) {
   return json.result || json;
 }
 
-async function ensureConnect(sessionId) {
+async function ensureConnect(sessionId, signal) {
   if (!MCP_CONNECTION_STRING) {
     throw new Error('MDB_MCP_CONNECTION_STRING is not configured.');
   }
-  const result = await callMcp(sessionId, 'connect', { connectionString: MCP_CONNECTION_STRING });
+  const result = await callMcp(sessionId, 'connect', { connectionString: MCP_CONNECTION_STRING }, signal);
   return extractConnectionId(result);
 }
 
@@ -221,16 +224,56 @@ function buildToolSchema() {
   ];
 }
 
-async function runAgent(prompt, userSessionId = null) {
+const STEP_LIMIT_REPLY = 'Agent reached step limit without a final answer.';
+const MAX_STEPS = 10;
+const SESSION_LOST = /session not found|-32003/i; // the in-memory MCP session vanished (a new MCP revision took over)
+
+function throwIfAborted(signal) {
+  if (signal?.aborted) {
+    throw signal.reason instanceof Error ? signal.reason : Object.assign(new Error('Run aborted'), { code: 'ABORTED' });
+  }
+}
+
+const contentToText = (content) => {
+  if (Array.isArray(content)) return content.map((c) => c?.text).filter(Boolean).join('\n');
+  return typeof content === 'string' ? content : '';
+};
+
+/**
+ * Runs the agent and reports progress through `emit(event)` as AG-UI events (see agui.js): STATE_SNAPSHOT/STATE_DELTA for the queries
+ * it ran, STEP_*, TEXT_MESSAGE_* and TOOL_CALL_* for each model turn. It does NOT emit RUN_STARTED or the terminal events: the caller
+ * owns the run lifecycle. Resolves { reply, sessionId, queries }; throws on failure (error.code 'STEP_LIMIT' when the agent ran out
+ * of steps, with the queries attached). `signal` aborts the model call and the MCP requests.
+ */
+async function runAgentStream({ prompt, threadId = null, runId = null, parentRunId = null, signal, emit = () => {} }) {
+  const userSessionId = threadId;
   if (!openaiClient) {
     throw new Error(`Agent unavailable: ${llm.missing.join(', ') || 'LLM key'} is not configured.`);
   }
 
-  logger.info({ prompt, userSessionId }, 'Starting agent with prompt');
-  const mcpSessionId = await initSession();
+  logger.info({ prompt, userSessionId, runId }, 'Starting agent with prompt');
+  throwIfAborted(signal);
   const queries = []; // what the agent ran, for the UI ("show me the query"); never includes returned data
-  const connectionId = await ensureConnect(mcpSessionId);
-  const withConn = (args) => (connectionId ? { connectionId, ...args } : args);
+  emit(events.stateSnapshot({ queries: [] }));
+
+  const mcp = { sessionId: null, connectionId: undefined };
+  const connectMcp = async () => {
+    mcp.sessionId = await initSession(signal);
+    mcp.connectionId = await ensureConnect(mcp.sessionId, signal);
+  };
+  await connectMcp();
+  const withConn = (args) => (mcp.connectionId ? { connectionId: mcp.connectionId, ...args } : args);
+  // One tool call, with a single recovery when the MCP session vanished mid-run (a new MCP revision replaced the old one).
+  const callTool = async (tool, args) => {
+    try {
+      return await callMcp(mcp.sessionId, tool, withConn(args), signal);
+    } catch (err) {
+      if (signal?.aborted || !SESSION_LOST.test(err.message)) throw err;
+      logger.warn({ tool }, 'MCP session lost, reconnecting once');
+      await connectMcp();
+      return callMcp(mcp.sessionId, tool, withConn(args), signal);
+    }
+  };
 
   // Retrieve conversation history if session ID provided
   let conversationHistory = [];
@@ -306,16 +349,17 @@ async function runAgent(prompt, userSessionId = null) {
   const toolDefs = buildToolSchema();
   const toolsUsed = []; // Track which MCP tools were called
 
-  for (let step = 0; step < 10; step++) {
-    // console.log(`[agent] model turn ${step + 1}, messages so far:`, JSON.stringify(messages, null, 2).slice(0, 1000));
+  for (let step = 0; step < MAX_STEPS; step++) {
+    throwIfAborted(signal);
+    const stepName = `model-turn-${step + 1}`;
+    emit(events.stepStarted(stepName));
     const response = await openaiClient.chat.completions.create({
       model: OPENAI_MODEL,
       messages,
       tools: toolDefs,
       tool_choice: 'auto',
       ...(llm.reasoningEffort ? { reasoning_effort: llm.reasoningEffort } : {})
-    });
-    // console.log('[agent] model response raw:', JSON.stringify(response, null, 2).slice(0, 1000));
+    }, signal ? { signal } : undefined);
     const choice = response.choices?.[0];
     const message = choice?.message || {};
 
@@ -328,10 +372,34 @@ async function runAgent(prompt, userSessionId = null) {
     };
     messages.push(assistantTurn);
 
+    const emitText = (text) => {
+      const messageId = newId();
+      emit(events.textStart(messageId, 'assistant'));
+      emit(events.textContent(messageId, text));
+      emit(events.textEnd(messageId));
+      return messageId;
+    };
+
     if (message.tool_calls && message.tool_calls.length > 0) {
+      // Text the model wrote before calling tools ("Let me look at the crime report...") is a message of its own.
+      const interimText = contentToText(message.content);
+      const textMessageId = interimText ? emitText(interimText) : undefined;
+
       for (const toolCall of message.tool_calls) {
-        // console.log('[agent] tool call:', toolCall);
+        throwIfAborted(signal);
+        const toolCallId = toolCall.id || newId();
+        // One balanced TOOL_CALL group per call (START, ARGS, END), then its RESULT. `argsJson` is what the client sees: only the
+        // model's own arguments, never the server-injected connectionId.
+        const announce = (name, argsJson) => {
+          emit(events.toolStart(toolCallId, String(name || 'unknown').slice(0, 64), textMessageId));
+          emit(events.toolArgs(toolCallId, argsJson));
+          emit(events.toolEnd(toolCallId));
+        };
+        const report = (content) => emit(events.toolResult(newId(), toolCallId, truncate(content)));
+
         if (toolCall.function.name !== 'mcp_call') {
+          announce(toolCall.function.name, '{}');
+          report('Rejected: only mcp_call is permitted.');
           messages.push({
             role: 'tool',
             tool_call_id: toolCall.id,
@@ -343,6 +411,8 @@ async function runAgent(prompt, userSessionId = null) {
         try {
           args = JSON.parse(toolCall.function.arguments);
         } catch (err) {
+          announce('mcp_call', '{}');
+          report(`Could not parse arguments: ${err.message}`);
           messages.push({
             role: 'tool',
             tool_call_id: toolCall.id,
@@ -352,8 +422,11 @@ async function runAgent(prompt, userSessionId = null) {
         }
 
         const { tool, collection, filter, projection, limit, pipeline } = args;
+        const shownArgs = JSON.stringify({ tool, database: args.database, collection, filter, projection, limit, pipeline });
+        announce('mcp_call', shownArgs.length <= 4000 ? shownArgs : JSON.stringify({ tool, collection }));
+
         if (!allowedTools.has(tool)) {
-          // console.log('[agent] tool rejected (not allowed):', tool);
+          report(`Tool ${tool} is not allowed.`);
           messages.push({
             role: 'tool',
             tool_call_id: toolCall.id,
@@ -370,17 +443,22 @@ async function runAgent(prompt, userSessionId = null) {
         try {
           let mcpResult;
           if (tool === 'aggregate') {
-            mcpResult = await callMcp(mcpSessionId, tool, withConn({ database: args.database || MCP_DATABASE, collection, pipeline: pipeline || [] }));
+            mcpResult = await callTool(tool, { database: args.database || MCP_DATABASE, collection, pipeline: pipeline || [] });
           } else if (tool === 'find') {
-            mcpResult = await callMcp(mcpSessionId, tool, withConn({ database: args.database || MCP_DATABASE, collection, filter: filter || {}, projection: projection || {}, limit }));
+            mcpResult = await callTool(tool, { database: args.database || MCP_DATABASE, collection, filter: filter || {}, projection: projection || {}, limit });
           } else if (tool === 'count') {
-            mcpResult = await callMcp(mcpSessionId, tool, withConn({ database: args.database || MCP_DATABASE, collection, query: filter || {}, limit }));
+            mcpResult = await callTool(tool, { database: args.database || MCP_DATABASE, collection, query: filter || {}, limit });
           } else if (tool === 'list-collections' || tool === 'list-databases') {
-            mcpResult = await callMcp(mcpSessionId, tool, withConn({ database: args.database || MCP_DATABASE }));
+            mcpResult = await callTool(tool, { database: args.database || MCP_DATABASE });
           } else {
             mcpResult = { content: [{ type: 'text', text: `Unsupported tool ${tool}` }], isError: true };
           }
-          queries.push({ tool, database: args.database || MCP_DATABASE, collection, filter, projection, limit, pipeline, isError: Boolean(mcpResult?.isError) });
+          const entry = { tool, database: args.database || MCP_DATABASE, collection, filter, projection, limit, pipeline, isError: Boolean(mcpResult?.isError) };
+          queries.push(entry);
+          // The UI's evidence list grows as queries run (the first 10, like the final result). JSON round trip drops undefined fields.
+          if (queries.length <= 10) {
+            emit(events.stateDelta([{ op: 'add', path: '/queries/-', value: JSON.parse(JSON.stringify(entry)) }]));
+          }
           logger.info({
             step,
             tool,
@@ -388,6 +466,7 @@ async function runAgent(prompt, userSessionId = null) {
             isError: Boolean(mcpResult?.isError),
             preview: JSON.stringify(mcpResult?.content?.[0]?.text ?? mcpResult).slice(0, 300)
           }, 'MCP tool result');
+          report(JSON.stringify(mcpResult));
 
           messages.push({
             role: 'tool',
@@ -400,7 +479,9 @@ async function runAgent(prompt, userSessionId = null) {
             ]
           });
         } catch (err) {
-          // console.log('[agent] MCP call failed:', err.message);
+          if (signal?.aborted) throw err; // the run was cancelled: do not feed that back to the model
+          logger.warn({ tool, error: err.message }, 'MCP call failed');
+          report('The data tool call failed.'); // details stay in the logs, not in the stream
           messages.push({
             role: 'tool',
             tool_call_id: toolCall.id,
@@ -408,6 +489,7 @@ async function runAgent(prompt, userSessionId = null) {
           });
         }
       }
+      emit(events.stepFinished(stepName));
       continue; // loop for another model turn
     }
 
@@ -418,14 +500,18 @@ async function runAgent(prompt, userSessionId = null) {
     } else if (typeof message.content === 'string') {
       replyText = message.content;
     }
+    if (replyText) emitText(replyText);
 
-    // Store conversation in memory if session ID provided
-    if (userSessionId) {
+    // Store conversation in memory if session ID provided (a cancelled run is not worth remembering)
+    if (userSessionId && !signal?.aborted) {
       await storeConversation(userSessionId, prompt, replyText, {
         toolsUsed,
-        turnCount: step + 1
+        turnCount: step + 1,
+        ...(runId ? { runId } : {}),
+        ...(parentRunId ? { parentRunId } : {})
       });
     }
+    emit(events.stepFinished(stepName));
 
     return {
       reply: replyText,
@@ -434,23 +520,33 @@ async function runAgent(prompt, userSessionId = null) {
     };
   }
 
-  // console.log('[agent] reached step limit without final answer');
-  const fallbackReply = 'Agent reached step limit without a final answer.';
-
-  // Store even if we hit the limit
-  if (userSessionId) {
-    await storeConversation(userSessionId, prompt, fallbackReply, {
+  // Step limit: store even so, then report it as a failure (the stream turns it into RUN_ERROR STEP_LIMIT).
+  if (userSessionId && !signal?.aborted) {
+    await storeConversation(userSessionId, prompt, STEP_LIMIT_REPLY, {
       toolsUsed,
-      turnCount: 10,
-      reachedLimit: true
+      turnCount: MAX_STEPS,
+      reachedLimit: true,
+      ...(runId ? { runId } : {}),
+      ...(parentRunId ? { parentRunId } : {})
     });
   }
+  throw Object.assign(new Error(STEP_LIMIT_REPLY), { code: 'STEP_LIMIT', queries: queries.slice(0, 10) });
+}
 
-  return { reply: fallbackReply, sessionId: userSessionId, queries: queries.slice(0, 10) };
+/** The original one-shot contract ({ reply, sessionId, queries }) on top of runAgentStream, until /agent is retired. */
+async function runAgent(prompt, userSessionId = null) {
+  try {
+    return await runAgentStream({ prompt, threadId: userSessionId });
+  } catch (err) {
+    if (err.code === 'STEP_LIMIT') return { reply: STEP_LIMIT_REPLY, sessionId: userSessionId, queries: err.queries || [] };
+    throw err;
+  }
 }
 
 module.exports = {
   runAgent,
+  runAgentStream,
+  STEP_LIMIT_REPLY,
   toPlainHeaders,
   extractConnectionId
 };
