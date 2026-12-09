@@ -11,7 +11,7 @@ This is a MongoDB Murder Mystery game with a three-service architecture:
 1. **Frontend** (`app-frontend/murdermystery`): Vue 3 + Vite SPA with a MongoDB Shell-like interface
 2. **Backend** (`app-backend`): Node.js/Express API with two distinct endpoints:
    - `/eval` - Direct MongoDB query execution (validates & runs user queries)
-   - `/agent` - AI assistant endpoint (uses OpenAI/OpenRouter + MongoDB MCP server)
+   - `/agent/run` - AI assistant endpoint over AG-UI (HTTP + SSE; uses OpenAI/OpenRouter + MongoDB MCP server)
 3. **MCP Server** (`app-mcp`): HTTP-based MongoDB MCP server for agent-driven database access
 
 ```
@@ -30,14 +30,14 @@ Frontend (Vue/Vite) → Backend API → MongoDB Atlas (read-only)
     - `crime`, `person`, `gymCheckin`, `socialEventCheckin` collections: **READ** for agent/MCP
     - `agent_memory` collection: **READ/WRITE** for agent/MCP
     - Vector embeddings collections: **READ/WRITE** for vector search
-    - Access: Agent/MCP via `/agent` endpoint
+    - Access: Agent/MCP via `/agent/run` endpoint
     - Used for: AI-assisted investigation, vector search, conversation history
   - Two separate MongoDB connections: `MONGODB_URI` and `MONGODB_URI_AI`
 - **MongoDB is read-only** except for the `solution` collection (update-only for mystery validation)
 - **Two separate authentication paths**: 
   - `/eval` uses direct driver connection to mmm
-  - `/agent` uses MCP tools on mmm_AI only
-- **Rate limiting**: `/eval` allows 30 req/min, `/agent` allows 10 req/min (configurable via express-rate-limit)
+  - `/agent/run` uses MCP tools on mmm_AI only
+- **Rate limiting**: `/eval` allows 30 req/min, `/agent/run` allows 10 req/min (configurable via express-rate-limit)
 - **Request timeout**: 30s default (`REQUEST_TIMEOUT_MS` env var)
 
 ## Recent Improvements (2026-05)
@@ -89,7 +89,7 @@ docker run -p 3000:8080 --env-file .env mmm-api
 - `SALT` - Hash salt for solution validation
 - `CLUE_CRIME` - MongoDB ObjectId for crime scene clue
 
-**Agent endpoint requirements** (optional, only if using `/agent`):
+**Agent endpoint requirements** (optional, only if using `/agent/run`):
 - `OPENAI_API_KEY` - OpenAI/OpenRouter API key
 - `MDB_MCP_CONNECTION_STRING` - Read-only Atlas connection string
 - `MCP_SERVER_URL` - MCP server URL (e.g., `http://localhost:3001/mcp`)
@@ -144,18 +144,18 @@ docker run -p 3001:8080 -e MDB_MCP_CONNECTION_STRING="mongodb+srv://..." mmm-mcp
   - Query execution in `helpers.js::processQuery()`
   - Security: read-only queries only, API key required
 
-- **`/agent` endpoint** (POST): Routes user prompts through OpenAI/OpenRouter model, executes MCP tool calls
-  - Agent logic in `agent.js::runAgent()`
-  - Max prompt length: 512 characters
-  - Uses `mcp_call` helper to invoke MCP server tools
-  - Returns plain text reply from LLM
+- **`/agent/run` endpoint** (POST, AG-UI over SSE): takes a `RunAgentInput`, streams events while the agent calls MCP tools
+  - Handler and input validation in `agent-run.js`; event helpers in `agui.js`; agent loop in `agent.js::runAgentStream()`
+  - Only the last user message is read (max 512 characters); `tools`/`context`/`state`/`forwardedProps` are ignored
+  - Pre-stream failures are plain JSON (400/401/429/503); later failures are a `RUN_ERROR` event with a `code`
+  - Ends with `RUN_FINISHED` (`result.reply`); the queries it ran arrive as `STATE_DELTA` events
 
 ### Environment Validation
 
 The backend validates environment variables on startup via `config.js::validateEnv()`:
 - **Required vars missing**: exits with code 1
 - **Recommended vars missing**: logs warning, continues
-- **Agent vars missing**: logs warning, `/agent` returns 503
+- **Agent vars missing**: logs warning, `/agent/run` returns 503
 
 ### MongoDB Connection Pool
 
@@ -203,10 +203,10 @@ Connection pooling configured in `database.js`:
 ### Testing the agent endpoint
 
 ```bash
-curl -s http://localhost:3000/agent \
+curl -N http://localhost:3000/agent/run \
   -H "Content-Type: application/json" \
   -H "x-api-key: YOUR_INTERNAL_API_KEY" \
-  -d '{"prompt":"List the collections in the murder mystery database"}'
+  -d '{"threadId":"demo","runId":"run-1","messages":[{"id":"m1","role":"user","content":"List the collections in the murder mystery database"}]}'
 ```
 
 ### Testing the eval endpoint
@@ -263,7 +263,7 @@ Run `scripts/smoke-images.sh` (builds each image and probes it) before pushing D
 
 - **Identities**: `mmm-fe-sa` (no roles), `mmm-be-sa`, `mmm-mcp-sa` (log/metric writers). The Cloud Build deployer (default compute SA)
   has `iam.serviceAccountUser` on each, so deploys keep working.
-- **MCP is private**: `run.invoker` only for `mmm-be-sa` (plus the default compute SA until `/agent` is confirmed end to end).
+- **MCP is private**: `run.invoker` only for `mmm-be-sa` (plus the default compute SA until `/agent/run` is confirmed end to end).
   The backend sends a Google ID token (`agent.js::getMcpAuthHeaders`; google-auth-library returns a web `Headers` object, so
   it must be converted with `toPlainHeaders` or the Authorization header is silently dropped).
 - **Secrets** live in Secret Manager (`mmm-be-*`, `mmm-mcp-mdb-mcp-connection-string`) as `:latest` env refs. Rotate by adding a
@@ -273,8 +273,8 @@ Run `scripts/smoke-images.sh` (builds each image and probes it) before pushing D
   `connect` on every data tool (`agent.js::extractConnectionId`). OpenRouter (`OPENAI_MODEL`, below) remains the fallback.
 - **OpenRouter fallback**: `OPENAI_MODEL`. Free models disappear and are limited to ~50 requests/day without credits; the
   account has guardrails/ZDR that restrict providers. `REQUEST_TIMEOUT_MS=120000` because reasoning models are slow.
-- **Deploy race**: every push redeploys MCP too; MCP sessions are in memory, so an in-flight `/agent` call can get
-  `session not found` (404, -32003) while a new MCP revision takes over. Retry; do not treat as a bug.
+- **Deploy race**: every push redeploys MCP too; MCP sessions are in memory, so an in-flight `/agent/run` stream can end with `RUN_ERROR` `MCP_SESSION_LOST`
+  (`session not found`, 404, -32003) while a new MCP revision takes over. Retry; do not treat as a bug.
 - **Alerts** (email channel `MMM alerts (email)`): frontend `/healthz` uptime, Cloud Run 5xx, crash/startup-failure logs.
 - **Browser API key**: `VITE_MMM_API_KEY` is public by design (it ships in the bundle). It is a speed bump, not authentication;
   the real controls are `express-rate-limit`, query validation (`helpers.js`, fuzz-tested) and read-only database users.
@@ -330,7 +330,7 @@ Run `scripts/smoke-images.sh` (builds each image and probes it) before pushing D
 
 ### Rate Limiting
 - `/eval` endpoint: 30 requests/min per IP
-- `/agent` endpoint: 10 requests/min per IP (more restrictive for AI queries)
+- `/agent/run` endpoint: 10 requests/min per IP (more restrictive for AI queries)
 - Trust proxy enabled for accurate IP detection behind Cloud Run/NGINX
 - Configurable via express-rate-limit
 

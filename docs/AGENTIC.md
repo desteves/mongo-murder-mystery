@@ -25,6 +25,17 @@ a pass ratio plus errors and warnings.
 WebMCP is experimental and the API may change. Registration is feature-detected (`document.modelContext.registerTool`) and a no-op in
 other browsers. If the spec changes, only `src/lib/webmcp.js` and the form attributes need updating.
 
+## The agent speaks AG-UI
+The AI panel talks to the backend with [AG-UI](https://github.com/ag-ui-protocol/ag-ui) (protocol 1.0, HTTP + SSE): `POST /agent/run`
+takes a `RunAgentInput` and streams `RUN_STARTED`, `STEP_*`, `TEXT_MESSAGE_*`, `TOOL_CALL_*`, `STATE_SNAPSHOT`/`STATE_DELTA` (the evidence
+list) and a final `RUN_FINISHED` or `RUN_ERROR` with a code. The browser uses the official `@ag-ui/client`, loaded on demand into its own
+chunk (`vendor-agui`) by `src/lib/aguiRun.js`.
+- Only the last user message is read; `tools`, `context`, `state`, `forwardedProps` and earlier messages are ignored by the server.
+- `threadId` is the memory session id (`mmm_agent_session_id`); a run id is made per question.
+- The old one-shot `POST /agent` JSON endpoint was retired; `/agent/run` is the only agent endpoint.
+- Tests: `src/lib/aguiRun.test.js` (fake agent), `e2e/agent-stream.spec.js` (canned SSE through `page.route`), and the backend's
+  conformance helper that validates every emitted event against the official `@ag-ui/core` schemas.
+
 ## Keeping it working
 - Unit tests: `npm run test:unit` (tool shapes and behavior). e2e: `e2e/agentic.spec.js` (needs Playwright).
 - Run the audit in Chrome 150+ with the origin trial enabled (DevTools Lighthouse, category "Agentic browsing"). Results fluctuate with

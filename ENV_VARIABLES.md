@@ -19,7 +19,7 @@ These variables **must** be set for the application to start:
 | Variable | Description | Example |
 |----------|-------------|---------|
 | `MONGODB_URI` | MongoDB connection string | `mongodb://localhost:27017/mmm` or `mongodb+srv://user:pass@cluster.mongodb.net/mmm` |
-| `INTERNAL_API_KEY` | API key for securing `/eval` and `/agent` endpoints | `your-api-key-here` |
+| `INTERNAL_API_KEY` | API key for securing `/eval` and `/agent/run` endpoints | `your-api-key-here` |
 | `SALT` | Salt for hashing (used for mystery solution validation) | `your-random-salt-string-here` |
 | `CLUE_CRIME` | MongoDB ObjectId for the crime scene clue | `5f9f1b9f1b9f1b9f1b9f1b9f` |
 
@@ -63,7 +63,7 @@ These variables are optional but recommended for production:
 
 ### 🤖 Agent Endpoint Variables
 
-These variables are **only required** if you want to use the `/agent` endpoint (AI assistant):
+These variables are **only required** if you want to use the `/agent/run` endpoint (AI assistant):
 
 | Variable | Description | Example |
 |----------|-------------|---------|
@@ -146,7 +146,7 @@ The backend automatically validates required environment variables on startup us
 
 - **Missing required variables**: Application will exit with error code 1
 - **Missing recommended variables**: Warning logged, application continues
-- **Missing agent variables**: Warning logged, `/agent` endpoint will return 503
+- **Missing agent variables**: Warning logged, `/agent/run` endpoint will return 503
 
 ---
 
@@ -182,7 +182,7 @@ The backend automatically validates required environment variables on startup us
 - Ensure MCP server is running and accessible
 
 
-## LLM provider for `/agent` (Grove or OpenRouter)
+## LLM provider for `/agent/run` (Grove or OpenRouter)
 
 `app-backend/llm.js` picks the provider: `LLM_PROVIDER=grove|openrouter`, or Grove automatically when `GROVE_API_KEY` is set.
 

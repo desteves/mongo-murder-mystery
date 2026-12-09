@@ -37,12 +37,12 @@ Open work, newest decisions first. Cross items off when they ship. Full rational
 - [x] Decided NOT to hide `VITE_MMM_API_KEY` (see CLAUDE.md): a proxy-injected key is equally public and breaks per-IP rate limits
 - [ ] Cloud Armor / Cloudflare rate limits, preview-then-enforce
 - [x] EJSON in/out for `/eval` (relaxed EJSON responses, shell literals and wrappers in filters, BSON type denylist); UX: hint ladder, clue messages + checklist, results panel (count/table/copy/Ctrl+Enter), friendly errors, walkthrough objectives + stepper, AI example chips and "how the agent got this answer"
-- [x] `/agent` daily per-client cap (`AGENT_DAILY_LIMIT`, default 100; in-memory per instance, an abuse brake not a quota)
+- [x] `/agent/run` daily per-client cap (`AGENT_DAILY_LIMIT`, default 100; in-memory per instance, an abuse brake not a quota)
 - [x] Playwright `Mobile Chrome` project; `scripts/loadtest.mjs` (local load + abuse test, refuses deployed URLs)
-- [ ] Switch CSP from report-only to enforcing after checking the browser console; longer HSTS; `/agent` daily cap + spend alert
+- [ ] Switch CSP from report-only to enforcing after checking the browser console; longer HSTS; `/agent/run` daily cap + spend alert
 
 ## Agent (open)
-- [x] `/agent` works end to end on Grove `gpt-6-luna` (connectionId + reasoning_effort fixes); data questions verified live 2026-11-25
+- [x] The agent works end to end on Grove `gpt-6-luna` (connectionId + reasoning_effort fixes); data questions verified live 2026-11-25
 - [ ] Then remove the default compute SA's `run.invoker` on `mmm-mcp` (only `mmm-be-sa` needs it)
 - [x] Durable model: Grove `gpt-6-luna` (OpenRouter free models are the fallback only)
 - [ ] Rotate the Grove key that was pasted into a chat session (`gcloud secrets versions add mmm-be-grove-api-key`)

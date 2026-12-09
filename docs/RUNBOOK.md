@@ -28,13 +28,14 @@ Secrets are Secret Manager entries mounted as `:latest` (`mmm-be-mongodb-uri`, `
 Frontend `VITE_MMM_API_KEY` is a build argument and public by design; changing it needs a rebuild and the matching
 `INTERNAL_API_KEY` secret.
 
-## `/agent` problems
+## `/agent/run` problems
 - `MCP init failed: 403`: the backend did not send an ID token, or `mmm-be-sa` lost `run.invoker` on `mmm-mcp`
   (`gcloud run services get-iam-policy mmm-mcp --region=us-central1`).
-- `session not found` (404, -32003): an MCP revision rolled out mid-request (sessions are in memory). Retry.
+- `session not found` (404, -32003): an MCP revision rolled out mid-request (sessions are in memory). The stream ends with `RUN_ERROR` `MCP_SESSION_LOST` (one automatic recovery is tried first). Retry.
+- The stream stalls or arrives all at once: something between the browser and Cloud Run is buffering (compression or a proxy). The route sends `Cache-Control: no-cache, no-transform` and `X-Accel-Buffering: no`; check `curl -N` against the `run.app` URL. A run is cut after `AGENT_RUN_BUDGET_MS` (default 90 s) with `RUN_ERROR` `RUN_TIMEOUT`.
 - OpenRouter `404 ... guardrail` / `429 free-models-per-day`: a model/provider is not allowed for the account, or the free
   daily quota is used up. Change `OPENAI_MODEL` (`gcloud run services update mmm-be --update-env-vars=OPENAI_MODEL=<slug>`).
-- `Agent reached step limit`: read the `MCP tool result` log lines to see what the tools returned.
+- `RUN_ERROR` `STEP_LIMIT` ("Agent reached step limit"): read the `MCP tool result` log lines to see what the tools returned.
 
 ## Scaling and limits (set explicitly)
 - Backend: concurrency 30 (Mongo pool is 10), max 10 instances, min 1, HTTP startup probe on `/health`, 300 s timeout,

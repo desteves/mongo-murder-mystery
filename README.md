@@ -25,7 +25,7 @@ All the code to run the https://mongomurdermystery.com site can be found in this
                                │        (Vite + Vue UI)         │
                                │--------------------------------│
                                │  • Query shell ( /eval )       │
-                               │  • Agent chat   ( /agent )     │
+                               │  • Agent chat   ( /agent/run ) │
                                └───────────────┬────────────────┘
                                                │   HTTPS (JSON)
                          ┌─────────────────────┴──────────────────────┐
@@ -37,7 +37,7 @@ All the code to run the https://mongomurdermystery.com site can be found in this
                          │     • Validates user queries               │
                          │     • Uses MongoDB Driver                  │
                          │                                            │
-                         │   /agent                                   │
+                         │   /agent/run  (AG-UI, SSE)                 │
                          │     • Runs the Murder Mystery AI agent     │
                          │     • Uses mcp_call only                   │
                          │     • Executes validated read-only tools   │
@@ -50,7 +50,7 @@ All the code to run the https://mongomurdermystery.com site can be found in this
                      │  Private Endpoint  │   │   MCP Tools Interface  │
                      │ (Direct Driver API)│   │ (Controlled DB Access) │
                      │────────────────────│   │────────────────────────│
-                     │ • Used by /eval    │   │ • Used by /agent       │
+                     │ • Used by /eval    │   │ • Used by /agent/run   │
                      │ • Internal only    │   │ • Safe read-only ops   │
                      │ • No public access │   │ • No direct writes     │
                      │ • Custom User+Role │   │ • Private Endpoint     │
@@ -92,20 +92,18 @@ docker build -t mmm-api .
 docker run -p 3000:8080 --env-file .env mmm-api
 ```
 
-### **NEW** 🤖✨ Agent endpoint (`/agent`)
+### **NEW** 🤖✨ Agent endpoint (`/agent/run`)
 
-The backend also exposes a POST `/agent` endpoint that routes your prompt through the AI Agent (OpenRouter/OpenAI) and the Atlas MCP server.
+The backend exposes `POST /agent/run`, which speaks [AG-UI](https://github.com/ag-ui-protocol/ag-ui) (HTTP + SSE): send a `RunAgentInput`, receive a stream of events (`RUN_STARTED`, `TEXT_MESSAGE_*`, `TOOL_CALL_*`, `STATE_*`, then `RUN_FINISHED` or `RUN_ERROR`) while the AI Agent (OpenRouter/OpenAI) queries the Atlas MCP server. Only the last user message is read.
 
 Example:
 ```bash
-curl -s http://localhost:3000/agent \
+curl -N http://localhost:3000/agent/run \
   -H "Content-Type: application/json" \
-  -d '{"prompt":"List the collections in the murder mystery database"}'
+  -H "x-api-key: YOUR_INTERNAL_API_KEY" \
+  -d '{"threadId":"demo-thread","runId":"run-1","messages":[{"id":"m1","role":"user","content":"List the collections in the murder mystery database"}],"tools":[],"context":[],"state":{},"forwardedProps":{}}'
 ```
-Expected reply:
-```json
-{"reply":"The collections in the murder mystery database are as follows:\n\n1. gymCheckin\n2. person\n3. crime\n4. solution\n5. socialEventCheckin"}
-```
+The final event is `RUN_FINISHED` with `result.reply`; the queries the agent ran arrive as `STATE_DELTA` events.
 
 Environment (see `app-backend/README.md` for full details):
 - `OPENAI_API_KEY` (for the model) and optionally `OPENAI_MODEL`

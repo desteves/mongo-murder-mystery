@@ -3,14 +3,14 @@
 The AI Track agent remembers earlier questions in the same browser so follow-ups work ("show me more about the first one").
 This page describes what is stored, how it is used, how long it is kept, and how to operate it.
 
-Code: `app-backend/memory.js` (storage), `app-backend/agent.js` (`runAgent` reads and writes it), `app-backend/database-ai.js`
+Code: `app-backend/memory.js` (storage), `app-backend/agent.js` (`runAgentStream` reads and writes it), `app-backend/database-ai.js`
 (connection). UI: `app-frontend/murdermystery/src/components/AgentPrompt.vue`.
 
 ## How it works
 1. The browser creates a random UUID (`crypto.randomUUID`) the first time you open the AI Track and keeps it in
    `localStorage` under `mmm_agent_session_id`. It identifies a browser, not a person, and there are no accounts.
-2. `POST /agent` sends `{ prompt, sessionId }` (prompt up to 512 characters). Without a `sessionId` the agent is stateless.
-3. `runAgent` loads the last 5 turns for that session (`getRecentContext`) and, if any, appends them to the system prompt as
+2. `POST /agent/run` (AG-UI) sends a `RunAgentInput`: `threadId` is the memory session id and the last user message is the prompt (up to 512 characters). The `runId` is stored in the memory metadata.
+3. `runAgentStream` loads the last 5 turns for that session (`getRecentContext`) and, if any, appends them to the system prompt as
    `Recent conversation context`. After the model answers, `storeConversation` writes the turn.
 4. Memory is best effort: a storage or read failure is logged and never blocks the answer.
 
@@ -30,7 +30,7 @@ Code: `app-backend/memory.js` (storage), `app-backend/agent.js` (`runAgent` read
 }
 ```
 Not stored: the structured tool calls shown in the UI ("How the agent got this answer"), query results, IP addresses, or
-anything that identifies a person. The structured calls are returned in the `/agent` response (`queries`) and are not persisted.
+anything that identifies a person. The structured calls are streamed as `STATE_DELTA` events (`queries`) and are not persisted.
 Prompts are also written to the API's server logs for debugging and abuse prevention (see About page).
 
 ## Retention
@@ -59,17 +59,16 @@ Recommended indexes: `{ session_id: 1, timestamp: -1 }` (history lookup), `{ tim
 
 ## API
 ```javascript
-// POST /agent
-// request
-{ "prompt": "Find the crime on January 15, 2018", "sessionId": "550e8400-e29b-41d4-a716-446655440000" }
-// response
-{
-  "reply": "I found the crime...",
-  "sessionId": "550e8400-e29b-41d4-a716-446655440000",
-  "queries": [ { "tool": "find", "collection": "crime", "filter": { "...": "..." }, "isError": false } ]
-}
+// POST /agent/run   (Accept: text/event-stream)
+// request (only the last user message is read; tools/context/state/forwardedProps are ignored)
+{ "threadId": "550e8400-e29b-41d4-a716-446655440000", "runId": "run-1",
+  "messages": [ { "id": "m1", "role": "user", "content": "Find the crime on January 15, 2018" } ] }
+// response: SSE, one event per `data:` frame
+// RUN_STARTED, STATE_SNAPSHOT { queries: [] }, STEP_STARTED, TOOL_CALL_START/ARGS/END/RESULT,
+// STATE_DELTA [{ op: "add", path: "/queries/-", value: { tool: "find", collection: "crime", filter: {}, isError: false } }],
+// TEXT_MESSAGE_START/CONTENT/END, RUN_FINISHED { result: { reply: "I found the crime..." } }   (or RUN_ERROR { code })
 ```
-`queries` is capped at 10 entries and powers the "How the agent got this answer" panel (rendered as mongosh by
+The evidence list (`queries`) is capped at 10 entries and powers the "How the agent got this answer" panel (rendered as mongosh by
 `src/lib/shell.js`).
 
 ## Configuration
@@ -88,4 +87,4 @@ Recommended indexes: `{ session_id: 1, timestamp: -1 }` (history lookup), `{ tim
 | Nothing is stored | Look for `Failed to store conversation`; check the AI user's write permission on `agent_memory` |
 
 ## Related
-`TTL_INDEX_SETUP.md`, `ATLAS_PERMISSIONS.md`, `ATLAS_ROLE_DEFINITIONS.md`, `docs/RUNBOOK.md` (`/agent` problems), `AGENTS.md`.
+`TTL_INDEX_SETUP.md`, `ATLAS_PERMISSIONS.md`, `ATLAS_ROLE_DEFINITIONS.md`, `docs/RUNBOOK.md` (`/agent/run` problems), `AGENTS.md`.
