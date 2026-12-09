@@ -1,6 +1,6 @@
 # Backend
 
-## Agent endpoint (`/agent`)
+## Agent endpoint (`POST /agent/run`, AG-UI)
 
 - Env required:
   - `OPENAI_API_KEY`
@@ -22,15 +22,16 @@ export MCP_SERVER_URL="http://localhost:3001/mcp"
 PORT=3000 npm start   # change the port if needed
 ```
 
-2) Call the agent:
+2) Call the agent (streams AG-UI events; add your `x-api-key`):
 ```bash
-curl -s http://localhost:3000/agent \
+curl -N http://localhost:3000/agent/run \
   -H "Content-Type: application/json" \
-  -d '{"prompt":"List the collections in the murder mystery database"}'
+  -H "x-api-key: YOUR_INTERNAL_API_KEY" \
+  -d '{"threadId":"demo-thread","runId":"run-1","messages":[{"id":"m1","role":"user","content":"List the collections in the murder mystery database"}],"tools":[],"context":[],"state":{},"forwardedProps":{}}'
 ```
-
-Expect a JSON reply. Errors to check:
-- 400: prompt missing/too long (max 512 chars)
+Pre-stream errors are plain JSON; failures after the stream opens are a `RUN_ERROR` event with a `code`:
+- 400: invalid RunAgentInput (ids, missing/too long prompt, `resume`)
+- 401: missing or wrong API key
 - 429: rate limit exceeded
 - 503: missing envs (OPENAI_API_KEY, MDB_MCP_CONNECTION_STRING, MCP_SERVER_URL)
-- 500: MCP/OpenAI connectivity issues
+- in-stream `RUN_ERROR` codes: `STEP_LIMIT`, `RUN_TIMEOUT`, `MCP_SESSION_LOST`, `ABORTED`, `AGENT_ERROR`

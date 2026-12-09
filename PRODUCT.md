@@ -34,7 +34,7 @@ The queries run against a real MongoDB Atlas database, not a simulation, and the
 
 ## Capabilities and Constraints
 
-- Query box supports a small, read-only, mongosh-like subset: `find` (filter, projection, `limit`, `sort`), `count`, `distinct`, `db.getCollectionNames()`, and the restricted solution check. Queries are limited to 1,024 characters; results are capped at 30 documents; requests are rate limited (`/eval` 30/min, `/agent` 10/min plus a daily cap).
+- Query box supports a small, read-only, mongosh-like subset: `find` (filter, projection, `limit`, `sort`), `count`, `distinct`, `db.getCollectionNames()`, and the restricted solution check. Queries are limited to 1,024 characters; results are capped at 30 documents; requests are rate limited (`/eval` 30/min, `/agent/run` 10/min plus a daily cap).
 - Server-side JavaScript and write/join operators are rejected; EJSON `Code`/`DBRef` types are rejected.
 - Data: collections `crime`, `person`, `gymCheckin`, `socialEventCheckin` (about 10,000 people and 1,200 crimes), a schema diagram, and a clue trail through witness interviews. Data is fictional ("all of the SSNs are made up").
 - The AI Track is beta: Grove `gpt-6-luna` through a gateway, with read-only MongoDB tools via the MCP server; it cannot read the solution. Answers can be wrong and are rate limited.

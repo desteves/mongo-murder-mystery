@@ -15,7 +15,7 @@ const recommendedEnvVars = [
   'LOG_LEVEL'
 ];
 
-// Agent-specific environment variables (only required if using /agent endpoint)
+// Agent-specific environment variables (only required if using /agent/run endpoint)
 const agentEnvVars = [
   'OPENAI_API_KEY',
   'MDB_MCP_CONNECTION_STRING',

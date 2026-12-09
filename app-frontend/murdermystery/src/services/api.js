@@ -16,6 +16,10 @@ if (!API_BASE_URL || !API_KEY) {
   );
 }
 
+// The agent streams over AG-UI (POST /agent/run) through @ag-ui/client, which does its own fetch: it needs the URL and key, not axios.
+export const AGENT_RUN_URL = `${String(API_BASE_URL || '').replace(/\/+$/, '')}/agent/run`;
+export const AGENT_API_KEY = API_KEY;
+
 // Create axios instance with default configuration
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -107,32 +111,6 @@ export const apiService = {
     const response = await apiClient.get('/eval', {
       params: { query, language }
     });
-    return response.data;
-  },
-
-  /**
-   * Send a prompt to the AI agent
-   * @param {string} prompt - The user's prompt
-   * @param {string} sessionId - Optional session ID for conversation memory
-   * @param {{signal?: AbortSignal}} options - Optional AbortSignal so the caller can stop a slow request
-   * @returns {Promise<{reply: string, sessionId: string}>} Agent's reply and session ID
-   */
-  async sendAgentPrompt(prompt, sessionId = null, { signal } = {}) {
-    if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
-      throw new Error('Prompt cannot be empty');
-    }
-
-    const MAX_PROMPT_LENGTH = 512;
-    if (prompt.length > MAX_PROMPT_LENGTH) {
-      throw new Error(`Prompt is too long (max ${MAX_PROMPT_LENGTH} characters)`);
-    }
-
-    const payload = { prompt: prompt.trim() };
-    if (sessionId) {
-      payload.sessionId = sessionId;
-    }
-
-    const response = await apiClient.post('/agent', payload, { signal });
     return response.data;
   },
 

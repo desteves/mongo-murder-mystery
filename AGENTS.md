@@ -6,7 +6,7 @@ Guidance for AI agents (and humans) working on this repository. Read this first;
 
 MongoDB Murder Mystery (https://mongomurdermystery.com): a free game for learning MongoDB queries. Players solve a murder by
 querying a real database in a mongosh-style box (`/eval`), with a step-by-step walkthrough and an AI Track where an LLM agent
-queries the database for them (`/agent`). Three Cloud Run services: Vue 3 + Vite frontend served by nginx, an Express API, and a
+queries the database for them (`/agent/run`, AG-UI). Three Cloud Run services: Vue 3 + Vite frontend served by nginx, an Express API, and a
 private MongoDB MCP server. Terraform in `infra/`. MIT licensed.
 
 ## Code map
@@ -56,8 +56,8 @@ terraform -chdir=infra fmt -check -recursive     # plans/applies: see infra/READ
 - Grove `gpt-6-luna` rejects function tools on chat/completions unless `reasoning_effort` is `none` (`llm.js`).
 - nginx 1.30 keeps its pid at `/run/nginx.pid`; the non-root Dockerfile rewrites it to `/tmp` and must remove the root-owned file `nginx -t` leaves behind.
 - The frontend reads `VITE_MMM_API_BASE_URL`/`VITE_MMM_API_KEY` at **build** time; the Cloud Build trigger must pass them (see `infra/modules/cicd`).
-- Every push redeploys MCP too; in-flight `/agent` calls can see `session not found` (sessions are in memory). Retry.
+- Every push redeploys MCP too; in-flight `/agent/run` streams can end with `RUN_ERROR` `MCP_SESSION_LOST` (sessions are in memory). Retry.
 
 ## Using the project as an agent
 - Site summary for LLMs: `https://mongomurdermystery.com/llms.txt`.
-- API (needs the shared `x-api-key`, rate limited): `GET /eval?query=<url-encoded mongosh-like query>`, `POST /agent {"prompt": "...", "sessionId": "..."}` (prompt <= 512 chars).
+- API (needs the shared `x-api-key`, rate limited): `GET /eval?query=<url-encoded mongosh-like query>`, `POST /agent/run` with an AG-UI `RunAgentInput` (`threadId`, `runId`, `messages`; the last user message is the prompt, <= 512 chars).

@@ -1,4 +1,4 @@
-// LLM provider selection for the /agent endpoint. Two OpenAI-compatible backends are supported:
+// LLM provider selection for the /agent/run endpoint. Two OpenAI-compatible backends are supported:
 //   - grove:      the Grove Foundry Gateway (Azure APIM, same gateway the quests-platform uses). Auth is the
 //                 gateway key sent as `api-key` / `Ocp-Apim-Subscription-Key` / Bearer.
 //   - openrouter: OpenRouter (the previous default).

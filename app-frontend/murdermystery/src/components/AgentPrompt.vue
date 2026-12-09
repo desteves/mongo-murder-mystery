@@ -74,7 +74,7 @@
             <h3 class="entry-q"><span class="entry-n">{{ entry.n }}.</span> {{ entry.q ? entry.q.text : 'Earlier question' }}</h3>
 
             <div v-if="entry.a" class="entry-a" :class="{ error: entry.a.error }"
-              :role="entry.a.error && !entry.a.restored ? 'alert' : null">
+              :role="entry.a.error && !entry.a.restored ? 'alert' : null" :aria-busy="entry.a.streaming ? 'true' : null">
               <p v-if="entry.a.error || entry.a.stopped" class="text">{{ entry.a.text }}</p>
               <div v-else class="answer">
                 <template v-for="(block, b) in answerBlocks(entry.a)" :key="b">
@@ -163,8 +163,8 @@
                 type="button" class="retry" @click="retry(entry.ai)">Try again</button>
             </div>
 
-            <div v-else-if="loading && entry === lastEntry" class="thinking" role="status">
-              <span>💭 Searching the case files…</span>
+            <div v-if="loading && entry === lastEntry" class="thinking" role="status">
+              <span>💭 {{ status || 'Searching the case files…' }}</span>
               <span class="elapsed" aria-hidden="true">{{ elapsed }}s</span>
               <button type="button" class="retry" @click="stop">Stop</button>
               <span v-if="elapsed >= 20" class="slow-note">Still working. Some questions take a minute or two.</span>
@@ -189,7 +189,7 @@
 
       <!-- Declarative WebMCP tool: an in-browser agent can fill "question" and submit this form -->
       <form ref="form" class="composer" toolname="ask_detective_agent"
-        tooldescription="Ask the murder mystery AI assistant a plain-English question about the case. It can query the game database and answers with text plus the queries it ran."
+        tooldescription="Ask the murder mystery AI assistant a plain-English question about the case. It can query the game database and answers with text plus the queries it ran (it streams its progress; the form resolves with the final answer)."
         @submit.prevent="onSubmit">
         <div v-if="!caveatSeen" class="caveat">
           <p>
@@ -217,8 +217,8 @@
 
 <script>
 import { h } from 'vue';
-import apiService from '@/services/api';
-import { toShell } from '@/lib/shell.js';
+import apiService, { AGENT_RUN_URL, AGENT_API_KEY } from '@/services/api';
+import { runAgentStream, warmAgentClient, AgentRunError } from '@/lib/aguiRun.js';
 import { parseAnswer } from '@/lib/answer.js';
 import { formatResult } from '@/lib/ejson.js';
 import { explainError } from '@/lib/errors.js';
@@ -234,7 +234,7 @@ const STARTED_KEY = 'mmm_agent_started'; // localStorage: this browser has talke
 const CAVEAT_KEY = 'mmm_agent_caveat_seen'; // localStorage: the beta caveat was read once
 const EARNED_KEY = 'mmm_agent_clue_queries'; // localStorage: queries that already earned a clue, so re-running one never counts twice
 const THREAD_MAX = 30;
-const STEP_LIMIT_REPLY = 'Agent reached step limit without a final answer.'; // the API's fallback text when the agent runs out of steps
+const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/; // what /agent/run accepts as a threadId
 const RUNNABLE = /^db\.[A-Za-z_]\w*\.find\(/; // Run: find(...) and find(...).count(), both handled by /eval
 const BOX_RUNNABLE = /^(db\.[A-Za-z_]\w*\.(find|distinct)\(|db\.getCollectionNames\()/; // what the solo query box can run
 const EXAMPLES = [
@@ -329,6 +329,7 @@ export default {
       moreState: {}, // assistant message index -> whether all of its queries are listed (default: the first three)
       stripFlash: false,
       announcement: '',
+      status: '', // what the agent is doing right now, from the stream ("Searching person…")
       runs: {}, // shell string -> { loading } | { text, count?, clue? } | { error, hint }
       sessionId: null,
       examples: EXAMPLES,
@@ -393,10 +394,12 @@ export default {
     open(value) {
       write(sessionStorage, OPEN_KEY, value ? '1' : '0');
       this.syncBodyClass();
+      if (value) warmAgentClient(); // the streaming client loads on demand: start before the first question
     },
     messages: {
       deep: true,
       handler() {
+        if (this.messages.some((m) => m.streaming)) return; // saved once the finding is complete, not on every streamed chunk
         write(sessionStorage, THREAD_KEY, JSON.stringify(this.messages.slice(-THREAD_MAX)));
       },
     },
@@ -419,6 +422,7 @@ export default {
   mounted() {
     // Generate or retrieve session ID from localStorage
     this.sessionId = this.getOrCreateSessionId();
+    if (this.open) warmAgentClient();
     this.syncBodyClass();
     requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add(ANIM_CLASS)));
     // Fires only when the width crosses the docking breakpoint, not on every resize event.
@@ -495,7 +499,7 @@ export default {
     getOrCreateSessionId() {
       let sessionId = read(localStorage, SESSION_KEY);
 
-      if (!sessionId) {
+      if (!sessionId || !ID_PATTERN.test(sessionId)) {
         sessionId = this.generateSessionId();
         write(localStorage, SESSION_KEY, sessionId);
       }
@@ -520,11 +524,11 @@ export default {
     },
 
     answerBlocks(message) {
-      let blocks = this.blocksCache.get(message);
-      if (!blocks) {
-        blocks = parseAnswer(message.text);
-        this.blocksCache.set(message, blocks);
-      }
+      // Keyed on the message and its text: a message that is still streaming is re-parsed as its text grows, nothing else is.
+      const cached = this.blocksCache.get(message);
+      if (cached && cached.text === message.text) return cached.blocks;
+      const blocks = parseAnswer(message.text);
+      this.blocksCache.set(message, { text: message.text, blocks });
       return blocks;
     },
 
@@ -572,7 +576,20 @@ export default {
       });
     },
 
+    // What went wrong, as { stopped, text }: every failure of a run is an AgentRunError with its own plain wording.
+    describeFailure(error) {
+      if (error instanceof AgentRunError) return { stopped: error.code === 'ABORTED', text: error.message };
+      return { stopped: false, text: error?.message || 'Something went wrong. Please try again.' };
+    },
+
+    // Keeps the log following the stream only while the reader is at the bottom: scrolling up to reread is never fought.
+    isNearBottom() {
+      const el = this.$refs.thread;
+      return !el || el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    },
+
     // Adds the question and the finding to the log; resolves to { reply, queries }, or null when nothing was sent.
+    // The finding is added at once and fills in as the agent's events arrive.
     async send(text) {
       const prompt = String(text || '').trim();
       if (!prompt || this.loading) return null;
@@ -580,56 +597,60 @@ export default {
       this.undo = null;
       const number = this.messages.reduce((max, m) => (Number.isInteger(m.n) && m.n > max ? m.n : max), 0) + 1;
       this.messages.push({ role: 'user', text: prompt, n: number });
+      this.messages.push({ role: 'assistant', text: '', queries: [], streaming: true });
+      const msg = this.messages[this.messages.length - 1]; // the reactive message, updated in place as events arrive
       this.userPrompt = '';
       this.loading = true;
+      this.status = '';
       this.elapsed = 0;
       this.timer = setInterval(() => (this.elapsed += 1), 1000);
       this.controller = new AbortController();
+      const { signal } = this.controller;
       this.scrollThread();
+
+      let latestText = '';
+      let frame = 0;
+      const paint = () => {
+        frame = 0;
+        const follow = this.isNearBottom();
+        msg.text = latestText;
+        if (follow) this.scrollThread();
+      };
+      const live = {
+        onText: (value) => {
+          latestText = value;
+          if (!frame) frame = setTimeout(paint, 40); // batched: at most ~25 repaints a second, not one per chunk (and it still fires in a background tab)
+        },
+        onStatus: (line) => (this.status = line),
+        onQueries: (queries) => {
+          msg.queries = queries;
+        },
+      };
 
       let result;
       try {
-        const data = await apiService.sendAgentPrompt(prompt, this.sessionId, { signal: this.controller.signal });
-        const reply = typeof data?.reply === 'string' ? data.reply : JSON.stringify(data);
-        const queries = (Array.isArray(data?.queries) ? data.queries : []).map((q) => ({ shell: toShell(q), isError: !!q.isError }));
-        if (reply.trim() === STEP_LIMIT_REPLY) {
-          // Not a finding: the agent ran out of steps. Say so plainly and offer Try again.
-          if (!this.userPrompt) this.userPrompt = prompt;
-          const message = "I couldn't finish that one: it needed too many steps. Try again, or ask something narrower.";
-          this.messages.push({ role: 'assistant', text: message, error: true, prompt });
-          result = { reply: message, queries: [] };
-        } else {
-          this.messages.push({ role: 'assistant', text: reply, queries });
-          result = { reply, queries };
-          this.remembered = true;
-          write(localStorage, STARTED_KEY, '1');
-        }
-
-        // Update session ID if backend returned one
-        if (data?.sessionId) {
-          this.sessionId = data.sessionId;
-        }
+        const data = await runAgentStream({ threadId: this.sessionId, prompt, signal, url: AGENT_RUN_URL, apiKey: AGENT_API_KEY, ...live });
+        if (frame) clearTimeout(frame);
+        Object.assign(msg, { text: data.reply, queries: data.queries, streaming: false });
+        result = { reply: data.reply, queries: data.queries };
+        this.remembered = true;
+        write(localStorage, STARTED_KEY, '1');
+        this.announce('Finding added to the case log.');
       } catch (error) {
+        if (frame) clearTimeout(frame);
         // The question goes back into the box so nothing has to be retyped.
         if (!this.userPrompt) this.userPrompt = prompt;
-        if (error?.code === 'ERR_CANCELED') {
-          const reply = 'Stopped. Your question is back in the box if you want to change it.';
-          this.messages.push({ role: 'assistant', text: reply, stopped: true, prompt });
-          result = { reply, queries: [] };
-        } else {
-          const slowDown = error?.response?.status === 429 ? explainError('Too many requests') : null;
-          const reply = slowDown
-            ? `${slowDown.summary} ${slowDown.hint}`
-            : error?.code === 'ECONNABORTED'
-              ? 'That took too long. Try again, or ask something narrower.'
-              : error.userMessage || error.message || 'Failed to get response from agent';
-          this.messages.push({ role: 'assistant', text: reply, error: true, prompt });
-          result = { reply, queries: [] };
-        }
+        const { stopped, text: failure } = this.describeFailure(error);
+        // Evidence gathered before the run stopped or failed stays visible: it is real, and the player can run it.
+        const queries = error instanceof AgentRunError ? error.queries : [];
+        const reply = stopped ? 'Stopped. Your question is back in the box if you want to change it.' : failure;
+        Object.assign(msg, { text: reply, queries, streaming: false, prompt, ...(stopped ? { stopped: true } : { error: true }) });
+        result = { reply, queries: [] };
       } finally {
         clearInterval(this.timer);
         this.controller = null;
         this.loading = false;
+        this.status = '';
         this.scrollThread(true);
       }
       return result;
