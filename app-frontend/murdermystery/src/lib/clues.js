@@ -53,3 +53,12 @@ export function clueMessage(isClue) {
     next: 'Read their interview, then use what it says to look in the other collections. The schema diagram shows how they connect.',
   }
 }
+
+/** The checklist both the Incident Notes and the case log show, from one source so the wording cannot drift apart. */
+export function clueChecklist(clues) {
+  const people = Number(clues?.person) || 0
+  return [
+    { key: 'crime', done: Boolean(clues?.crime), mark: clues?.crime ? '✅' : '⬜', text: CLUE_LABELS.crime, short: 'Crime report' },
+    { key: 'person', done: people > 0, mark: people > 0 ? '✅' : '⬜', text: `People of interest found: ${people} of 3`, short: `People ${people}/3` },
+  ]
+}

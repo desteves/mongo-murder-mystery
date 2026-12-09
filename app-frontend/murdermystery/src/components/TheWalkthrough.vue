@@ -110,7 +110,7 @@
       horrendous murders Jack has committed.
     </div>
     <br />
-    <div style="background-color: #f5f5f5; padding: 1rem; border-radius: 4px; border: 1px solid #ddd; font-family: var(--font-mono); font-size: 0.9rem;">
+    <div class="doc-example">
       <pre style="margin: 0; white-space: pre-wrap; word-wrap: break-word;">{
   "name": "Jack the Ripper",
   "active_year": 1888,
@@ -551,8 +551,6 @@
     <MongoQueryPromptAuto title="Whodunnit?" subtitle="Update &quot;Jack&quot; to check if you guessed correctly. If the answer is correct, you' ll see a
       congratulatory message. 🔐 This is a highly restricted collection that will only permit you to check the name of
       your suspect.🔐 " preFilledText='db.solution.find({ "name" : "Jack" })' />
-    Don't forget to <a class="boldlink" href="/about#social">brag</a> once you have solved the
-    intriguing crime.
 
     <br /><br />
     <a href="#" class="back-to-top" v-show="showBackToTop" @click.prevent="scrollToTop" title="Back to Top">
@@ -627,6 +625,8 @@ const toggleZoom = () => {
 </script>
 
 <style scoped>
+/* A light code well: its text must stay dark in the dark theme too (the page's text color is white there, which vanished on this gray). */
+.doc-example { background-color: #f5f5f5; color: #000; padding: 1rem; border-radius: 4px; border: 1px solid #ddd; font-family: var(--font-mono); font-size: 0.95rem; overflow-x: auto; }
 .boldlink {
   font-weight: bold;
   text-decoration: underline;
@@ -658,5 +658,10 @@ a {
   width: auto;
   cursor: pointer;
   font-size: inherit;
+  min-height: 28px;
+}
+
+@media (max-width: 599px) {
+  .hint-toggle { min-height: 44px; }
 }
 </style>

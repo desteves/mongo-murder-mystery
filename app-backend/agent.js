@@ -283,6 +283,12 @@ async function runAgent(prompt, userSessionId = null) {
               "Never invent tools, connection strings, query shapes, or data sources.",
               "If any MCP tool call returns an error or unexpected response, stop immediately and inform the user.",
 
+              // Data conventions
+              "Dates: all dates in this database are stored as plain numbers in YYYYMMDD form. This is intentional, to make them easy to search and compare.",
+              "For example 20241216 means the year 2024, the month of December and the 16th day of the month, and January 15, 2018 is 20180115.",
+              "MongoDB does offer a date type, but this game does not use it: never use ISODate, Date objects or date strings in filters; filter and compare dates as numbers (for example { date: 20180115 } or { date: { $gte: 20180101, $lte: 20180131 } }).",
+              "When you show a date from a result to the user, explain it in plain words (for example 20180115 is January 15, 2018) the first time it comes up.",
+
               // Investigation approach
               "Help users discover clues through guided investigation.",
               "Start with the crime on January 15, 2018 in MongoDB City when users begin.",

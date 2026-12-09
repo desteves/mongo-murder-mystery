@@ -109,13 +109,14 @@ onBeforeUnmount(() => clearInterval(ticker));
 <style scoped>
 .case-timer {
   position: fixed;
-  right: 1rem;
+  right: max(1rem, env(safe-area-inset-right));
+  max-width: calc(100vw - 2rem);
   bottom: max(1rem, env(safe-area-inset-bottom));
   z-index: 1000;
   display: flex;
   align-items: center;
   gap: 0.125rem;
-  height: 44px;
+  height: 48px;
   padding: 0 0.25rem 0 0.75rem;
   background: var(--nav-bg-color);
   color: var(--text-color);
@@ -138,19 +139,19 @@ onBeforeUnmount(() => clearInterval(ticker));
 
 .readout {
   min-width: 4.6rem;
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
 }
 
-/* Icon buttons: 36px targets inside the 44px pill; they override the global solid button style. */
+/* Icon buttons: 44px targets inside the 48px pill; they override the global solid button style. */
 .icon-btn {
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   margin: 0;
   padding: 0;
   background: transparent;
@@ -195,7 +196,7 @@ onBeforeUnmount(() => clearInterval(ticker));
 
   .readout {
     min-width: 4.2rem;
-    font-size: 0.9rem;
+    font-size: 1rem;
   }
 }
 </style>

@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 import { applyHead, normalizeRoute } from '../lib/seo.js'
+import { initialOpen, dockedNow, DOCK_CLASS } from '../lib/agentDock.js'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -52,6 +53,11 @@ const router = createRouter({
 // Keep title, description, canonical, Open Graph and JSON-LD in step with the route (the build already ships them per route).
 router.afterEach((to) => {
   applyHead(to.name === 'NotFound' ? null : normalizeRoute(to.path))
+})
+
+// Reserve the case log's dock before the AI Track renders, so the page is laid out beside it from the first paint (no shift).
+router.beforeResolve((to) => {
+  if (to.path === '/ai' && dockedNow(initialOpen())) document.body.classList.add(DOCK_CLASS)
 })
 
 export default router

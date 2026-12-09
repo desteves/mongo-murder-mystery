@@ -114,9 +114,10 @@ export const apiService = {
    * Send a prompt to the AI agent
    * @param {string} prompt - The user's prompt
    * @param {string} sessionId - Optional session ID for conversation memory
+   * @param {{signal?: AbortSignal}} options - Optional AbortSignal so the caller can stop a slow request
    * @returns {Promise<{reply: string, sessionId: string}>} Agent's reply and session ID
    */
-  async sendAgentPrompt(prompt, sessionId = null) {
+  async sendAgentPrompt(prompt, sessionId = null, { signal } = {}) {
     if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
       throw new Error('Prompt cannot be empty');
     }
@@ -131,7 +132,7 @@ export const apiService = {
       payload.sessionId = sessionId;
     }
 
-    const response = await apiClient.post('/agent', payload);
+    const response = await apiClient.post('/agent', payload, { signal });
     return response.data;
   },
 

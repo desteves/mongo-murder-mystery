@@ -11,7 +11,8 @@ export function toShell(call) {
       return `${c}.find(${args})${call.limit ? `.limit(${call.limit})` : ''}`
     }
     case 'count':
-      return `${c}.countDocuments(${json(call.filter)})`
+      // The query box (/eval) counts with find(filter).count(); it does not understand countDocuments().
+      return `${c}.find(${json(call.filter)}).count()`
     case 'aggregate':
       return `${c}.aggregate(${JSON.stringify(call.pipeline ?? [])})`
     case 'list-collections':

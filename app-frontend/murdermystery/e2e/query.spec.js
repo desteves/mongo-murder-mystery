@@ -29,7 +29,7 @@ test.describe('MongoDB Murder Mystery - Query Functionality', () => {
     await expect(page.locator('text=Incident Notes')).toBeVisible();
     
     // Check that the textarea is present
-    await expect(page.locator('.incident-notes__textarea')).toBeVisible();
+    await expect(page.locator('.incident-notes__textarea').first()).toBeVisible();
   });
 });
 

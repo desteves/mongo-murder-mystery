@@ -1,10 +1,10 @@
 <template>
   <div class="stepnav" role="navigation" aria-label="Walkthrough progress">
     <ol>
-      <li v-for="(step, i) in steps" :key="step.id">
+      <li v-for="(step, i) in steps" :key="step.id" :class="{ current: active === step.id }">
         <a :href="'#' + step.id" :class="{ active: active === step.id, done: i < activeIndex }"
           :aria-current="active === step.id ? 'step' : undefined" @click.prevent="go(step.id)">
-          <span class="num">{{ i < activeIndex ? '✓' : i + 1 }}</span> {{ step.label }}
+          <span class="num">{{ i < activeIndex ? '✓' : i + 1 }}</span> <span class="label">{{ step.label }}</span>
         </a>
       </li>
     </ol>
@@ -71,9 +71,16 @@ a { text-decoration: none; font-weight: normal; padding: 0.2rem 0.5rem; border-r
 a.active { background: var(--nav-active-bg-color); color: var(--on-accent); font-weight: bold; }
 a.done { opacity: 0.8; }
 
+/* Phones: no sideways scrolling. Every step stays visible as a number; only the current step also shows its name
+   (the other names stay available to screen readers). */
 @media (max-width: 600px) {
-  ol { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  ol { font-size: 1rem; flex-wrap: nowrap; gap: 0.1rem; }
   li { flex: 0 0 auto; }
+  li.current { flex: 1 1 auto; min-width: 0; }
+  li.current a { max-width: 100%; }
+  li.current .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  a { min-height: 44px; min-width: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; padding: 0.2rem 0.4rem; }
+  a:not(.active) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 .num { display: inline-block; min-width: 1.2rem; text-align: center; font-weight: bold; }
 </style>

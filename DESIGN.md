@@ -188,7 +188,7 @@ Tactile and plain: solid buttons, bordered cards, tinted message boxes.
 ### Buttons
 - **Shape:** 4px radius, 8px 16px padding, bold label.
 - **Primary:** Field Green (#266133) fill, white text.
-- **Hover / Focus:** hover deepens to Field Green Deep (#1b4a27); keyboard focus is a 3px Spring Green outline offset 2px on every control. Text-style actions ("Show hint", "Copy", "Table view") are underlined link-colored buttons.
+- **Hover / Focus:** hover deepens to Field Green Deep (#1b4a27); keyboard focus is a 3px outline offset 2px on every control: Forest Green in the light theme (Spring Green on warm paper is only about 1.5:1) and Spring Green in the dark theme. Text-style actions ("Show hint", "Copy", "Table view") are underlined link-colored buttons.
 - **Mobile:** full width.
 
 ### Chips (example questions)
@@ -217,7 +217,7 @@ Tactile and plain: solid buttons, bordered cards, tinted message boxes.
 ### Do:
 - **Do** set every heading in Young Serif at weight 400 and body in Atkinson; put queries, results and ids in JetBrains Mono.
 - **Do** put Slate Ink (#001e2b) text on Spring Green fills and white on Field/Forest greens; keep contrast at WCAG AA or better in both themes.
-- **Do** show a 3px Spring Green focus outline on every interactive element and keep everything operable by keyboard.
+- **Do** show a 3px focus outline on every interactive element (Forest Green in the light theme, Spring Green in the dark theme) and keep everything operable by keyboard.
 - **Do** keep surfaces flat with 1px hairlines and 4px to 8px radii; use the tinted message boxes for feedback.
 - **Do** give every control a visible name and every image its dimensions so nothing shifts as fonts and images load.
 

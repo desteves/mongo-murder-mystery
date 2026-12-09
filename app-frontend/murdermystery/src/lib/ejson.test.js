@@ -39,7 +39,7 @@ test('straightenQuotes replaces curly quotes', () => {
 
 test('toShell renders agent tool calls', () => {
   assert.equal(toShell({ tool: 'find', collection: 'person', filter: { name: 'A' }, limit: 3 }), 'db.person.find({"name":"A"}).limit(3)')
-  assert.equal(toShell({ tool: 'count', collection: 'person', filter: {} }), 'db.person.countDocuments({})')
+  assert.equal(toShell({ tool: 'count', collection: 'person', filter: {} }), 'db.person.find({}).count()')
   assert.equal(toShell({ tool: 'aggregate', collection: 'crime', pipeline: [{ $limit: 1 }] }), 'db.crime.aggregate([{"$limit":1}])')
   assert.equal(toShell({ tool: 'list-collections' }), 'db.getCollectionNames()')
 })

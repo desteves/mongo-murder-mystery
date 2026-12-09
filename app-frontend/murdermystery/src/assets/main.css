@@ -83,6 +83,19 @@
 
   /* Evergreen */
   --title-color: #023430;
+
+  /* Field Green: user messages, primary buttons (white text) */
+  --field-green: #266133;
+
+  /* Caution cream: tinted message boxes for notes and errors (same in both themes) */
+  --caution-bg: #fff3cd;
+  --caution-ink: #3b2f00;
+  --caution-border: #c79100;
+
+  /* Clue mint: evidence slips (same in both themes) */
+  --clue-bg: #e6f9ee;
+  --clue-ink: #0b3d20;
+  --clue-border: #00a35c;
 }
 
 /* Light and Dark Mode Styles */
@@ -111,11 +124,22 @@
 }
 
 /* Global Styles */
+/* Readable by default: 18px root on desktop (17px on phones). Everything sized in rem scales with it. */
+html {
+  font-size: 112.5%;
+}
+
+@media (max-width: 599px) {
+  html {
+    font-size: 106.25%;
+  }
+}
+
 body {
   background-color: var(--body-bg);
   color: var(--text-color);
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: 1rem;
   /* Base font size for body text */
   line-height: 1.6;
   display: flex;
@@ -185,7 +209,7 @@ h2 {
 }
 
 h3 {
-  font-size: 16px;
+  font-size: 1rem;
   /* Same as body text */
   color: var(--header-color);
   display: block;
@@ -211,7 +235,7 @@ a {
 /* Navigation Styles */
 nav {
   width: 100%;
-  font-size: 14px;
+  font-size: 0.9rem;
   text-align: center;
   margin-top: 2rem;
   background-color: var(--nav-bg-color);
@@ -276,7 +300,7 @@ header {
   display: flex;
   align-items: flex-start;
   flex-wrap: wrap;
-  padding-right: calc(var(--section-gap) / 2);
+  justify-content: center;
 }
 
 .logo {
@@ -291,8 +315,6 @@ header {
   }
 
   nav {
-    text-align: left;
-    margin-left: -1rem;
     font-size: 1rem;
   }
 }
@@ -302,7 +324,7 @@ header {
   border: 1px solid #ccc;
   padding: 16px;
   border-radius: 8px;
-  max-width: 600px;
+  max-width: min(100%, 820px);
   margin: 0 auto;
   background-color: var(--body-bg);
   color: var(--text-color);
@@ -339,13 +361,13 @@ header {
   border-radius: 3px;
   border: 1px solid #1c873c;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 0.9375rem;
   color: #333;
   white-space: pre-wrap;
   word-wrap: break-word;
   /* Break long words for better readability */
   overflow: auto;
-  max-height: 300px;
+  max-height: 440px;
   box-shadow: inset 0 1px 3px rgba(53, 231, 157, 0.1);
 }
 
@@ -360,17 +382,26 @@ header {
   padding: 10px;
   background-color: #2d2d2d;
   color: #f8f8f2;
-  font-size: 13px;
+  font-size: 0.875rem;
   line-height: 1.4;
   border-radius: 3px;
   overflow: auto;
 }
 
-/* Add horizontal scroll for code blocks */
+/* Code in results wraps line by line: no sideways scrolling. (Prism's theme sets white-space: pre on language blocks, which is
+   what made long result lines run off to the right.) */
 .query-result pre code {
   display: block;
-  overflow-x: auto;
   padding: 5px;
+}
+
+.query-result pre,
+.query-result pre[class*="language-"],
+.query-result code[class*="language-"] {
+  white-space: pre-wrap;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
 }
 
 /* Customize scrollbar for better aesthetics */
@@ -399,7 +430,7 @@ pre {
   white-space: pre-wrap;
   word-wrap: break-word;
   line-height: 1.5;
-  overflow-x: auto;
+  overflow-wrap: anywhere;
 }
 
 .button-group {
@@ -422,11 +453,24 @@ button:hover {
 }
 
 /* Keyboard users: always show where focus is (the default outline was low contrast on the green theme). */
+/* Light theme: Forest Green (about 6.5:1 on the warm paper; Spring Green there is only about 1.5:1). Dark theme: Spring Green. */
+:root {
+  --focus-ring: #00684a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --focus-ring: #00ed64;
+  }
+}
+
 a:focus-visible,
 button:focus-visible,
 textarea:focus-visible,
+summary:focus-visible,
+[tabindex="0"]:focus-visible,
 nav a:focus-visible {
-  outline: 3px solid #00ed64;
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -565,7 +609,7 @@ i {
 /* Responsive Styles */
 @media (max-width: 768px) {
   body {
-    font-size: 16px;
+    font-size: 1rem;
     /* keep body text readable on phones */
     padding: 1rem;
     justify-content: flex-start;
@@ -594,7 +638,7 @@ i {
   }
 
   nav {
-    font-size: 12px;
+    font-size: 0.9rem;
     /* Adjust navigation font size */
     padding: 0.5rem 0;
   }
@@ -602,7 +646,7 @@ i {
   nav a {
     padding: 0.5rem;
     /* Reduce padding for links */
-    font-size: 0.9rem;
+    font-size: 1rem;
   }
 
   h1 {
@@ -615,7 +659,7 @@ i {
   }
 
   h3 {
-    font-size: 14px;
+    font-size: 1rem;
   }
 
   .item {
@@ -652,7 +696,7 @@ i {
 /* Adjustments for extra small screens */
 @media (max-width: 480px) {
   body {
-    font-size: 16px;
+    font-size: 1rem;
   }
 
   h1 {
@@ -664,8 +708,7 @@ i {
   }
 
   nav a {
-    font-size: 0.8rem;
-    /* Make navigation links smaller */
+    font-size: 1rem;
   }
 }
 
@@ -762,13 +805,21 @@ kbd {
   font-size: 0.92em;
 }
 
+/* Inline code and key caps match the text around them on phones */
+@media (max-width: 599px) {
+  code,
+  kbd {
+    font-size: 1em;
+  }
+}
+
 /* The editor and the placeholder it replaces share one face, size and leading, so loading it does not shift anything. */
 .cm-editor,
 .cm-editor .cm-scroller,
 .cm-editor .cm-content,
 .cm-editor .cm-gutters {
   font-family: var(--font-mono);
-  font-size: 15px;
+  font-size: 1rem;
 }
 
 p,

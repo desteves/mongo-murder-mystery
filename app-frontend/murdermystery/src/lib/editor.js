@@ -22,6 +22,8 @@ export function createEditor({ parent, doc, label, onRun }) {
       history(),
       foldGutter(),
       drawSelection(),
+      // Long lines wrap to the next row instead of scrolling sideways
+      EditorView.lineWrapping,
       EditorState.allowMultipleSelections.of(true),
       indentOnInput(),
       bracketMatching(),
@@ -42,7 +44,7 @@ export function createEditor({ parent, doc, label, onRun }) {
       // Light green selection highlighting
       EditorView.theme({
         // Same face, size and leading as the placeholder shown before this module loads (no shift when it swaps in)
-        '&': { fontSize: '15px' },
+        '&': { fontSize: '1rem' },
         '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.4' },
         '&.cm-focused .cm-selectionBackground, ::selection': { backgroundColor: '#d8f0cf !important' },
         '.cm-selectionBackground': { backgroundColor: '#d8f0cf !important' },

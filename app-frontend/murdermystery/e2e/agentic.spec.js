@@ -17,7 +17,7 @@ test.describe('agent readiness', () => {
     await expect(form).toHaveAttribute('tooldescription', /.{20,}/);
     const question = form.locator('textarea[name="question"]');
     await expect(question).toHaveAttribute('toolparamdescription', /.+/);
-    await expect(page.getByLabel('Your question for the agent')).toBeVisible();
+    await expect(page.getByLabel('Your question for the sidekick')).toBeVisible();
   });
 
   test('each page has one h1 and every button has an accessible name', async ({ page }) => {

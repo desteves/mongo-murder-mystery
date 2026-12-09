@@ -1,6 +1,6 @@
 <template>
   <div class="mongoqueryitem">
-    <h3>{{ title }}</h3>
+    <h3 class="item-title">{{ title }}</h3>
     <div>
       {{ subtitle }}
     </div>
@@ -12,10 +12,10 @@
     </div>
 
     <div class="button-group">
-      <button @click="runQuery" :disabled="isLoading">
-        {{ isLoading ? 'RUNNING...' : 'RUN' }}
+      <button class="run-btn" @click="runQuery" :disabled="isLoading">
+        <span aria-hidden="true">{{ isLoading ? '⏳' : '▶️' }}</span> {{ isLoading ? 'RUNNING...' : 'RUN' }}
       </button>
-      <button @click="resetQuery" :disabled="isLoading">RESET</button>
+      <button class="reset-btn" @click="resetQuery" :disabled="isLoading"><span aria-hidden="true">🔄</span> RESET</button>
       <span class="run-hint">or press <kbd>Ctrl</kbd>/<kbd>&#8984;</kbd> + <kbd>Enter</kbd></span>
     </div>
 
@@ -291,9 +291,18 @@ export default {
 </script>
 
 <style scoped>
-.editor-placeholder { margin: 0; padding: 0.4rem 0.6rem 0.4rem 2.5rem; min-height: 96px; background: #fff; color: #000; font-family: var(--font-mono); font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 4px; cursor: text; }
-.run-hint { margin-left: 0.5rem; font-size: 0.85rem; opacity: 0.8; }
-kbd { border: 1px solid #999; border-radius: 3px; padding: 0 0.3rem; font-size: 0.8rem; background: #f4f4f4; color: #222; }
+/* RUN and RESET: long, easy targets */
+.button-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.run-btn { background: #266133; color: #fff; }
+.run-btn:hover:not(:disabled) { background: #1b4a27; }
+.reset-btn { background: #d8f0cf; color: #0b3d20; border: 1px solid #00a35c; } /* a lighter shade of the same green: clearly secondary */
+.reset-btn:hover:not(:disabled) { background: #bfe5b2; }
+.button-group button:disabled { opacity: 0.6; cursor: not-allowed; }
+.button-group button { min-width: 11rem; min-height: 48px; margin: 0; padding: 0.6rem 2rem; font-size: 1rem; letter-spacing: 0.04em; }
+.editor-placeholder { margin: 0; padding: 0.4rem 0.6rem 0.4rem 2.5rem; min-height: 150px; background: #fff; color: #000; font-family: var(--font-mono); font-size: 1rem; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 4px; cursor: text; }
+.run-hint { margin-left: 0.5rem; font-size: 0.95rem; opacity: 0.85; }
+kbd { border: 1px solid #999; border-radius: 3px; padding: 0 0.3rem; font-size: 0.9rem; background: #f4f4f4; color: #222; }
+@media (max-width: 599px) { kbd { font-size: 1rem; } }
 .clue-message { margin-top: 1rem; padding: 0.75rem 1rem; border-radius: 8px; background: #e6f9ee; color: #0b3d20; border: 1px solid #00a35c; }
 .clue-message p { margin: 0.4rem 0 0; }
 .error-help { margin-top: 1rem; padding: 0.75rem 1rem; border-radius: 8px; background: #fff3cd; color: #3b2f00; border: 1px solid #c79100; }
@@ -302,13 +311,14 @@ kbd { border: 1px solid #999; border-radius: 3px; padding: 0 0.3rem; font-size: 
 .result-actions { display: inline-flex; gap: 0.75rem; }
 .link-button { background: none; color: var(--link-color); text-decoration: underline; padding: 0; margin: 0; width: auto; }
 .link-button:hover { background: none; color: var(--header-color); }
-.table-wrap { overflow: auto; max-height: 320px; }
-.result-table { border-collapse: collapse; font-size: 0.85rem; color: #222; width: 100%; }
+.table-wrap { overflow: auto; max-height: 440px; }
+.result-table { border-collapse: collapse; font-size: 0.95rem; color: #222; width: 100%; }
 .result-table th, .result-table td { border: 1px solid #bbb; padding: 0.25rem 0.5rem; text-align: left; vertical-align: top; }
+.result-table td { overflow-wrap: anywhere; } /* long values wrap inside their cell */
 .result-table th { background: #e6f9ee; position: sticky; top: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .editor {
-  min-height: 80px;
+  min-height: 150px;
   margin: 1rem 0;
   border: 1px solid #ccc;
   border-radius: 4px;
@@ -316,6 +326,6 @@ kbd { border: 1px solid #999; border-radius: 3px; padding: 0 0.3rem; font-size: 
 
 /* Ensure CodeMirror content is visible */
 .editor :deep(.cm-editor) {
-  min-height: 60px;
+  min-height: 150px;
 }
 </style>
