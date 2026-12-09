@@ -18,7 +18,7 @@ const recommendedEnvVars = [
 // Agent-specific environment variables (only required if using /agent/run endpoint)
 // MCP_MODE=atlas uses the Atlas Managed MCP server (OAuth client credentials) instead of a connection string.
 const mcpEnvVars = process.env.MCP_MODE === 'atlas'
-  ? ['ATLAS_MCP_CLIENT_ID', 'ATLAS_MCP_CLIENT_SECRET', 'MCP_SERVER_URL']
+  ? ['ATLAS_MCP_CLIENT_ID', 'ATLAS_MCP_CLIENT_SECRET', 'MCP_SERVER_URL', 'ATLAS_PROJECT_ID', 'ATLAS_CLUSTER_NAME']
   : ['MDB_MCP_CONNECTION_STRING', 'MCP_SERVER_URL'];
 const agentEnvVars = [
   'OPENAI_API_KEY',

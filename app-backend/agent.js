@@ -3,7 +3,7 @@ const { GoogleAuth } = require('google-auth-library');
 const logger = require('./logger');
 const { storeConversation, getRecentContext } = require('./memory');
 const { events, truncate, newId } = require('./agui');
-const { checkToolCall, ALLOWED_TOOLS } = require('./mcp-guard');
+const { checkToolCall, boundCall, filterListCollections, ALLOWED_TOOLS } = require('./mcp-guard');
 const { getSharedTokenProvider } = require('./atlas-mcp-auth');
 
 const MCP_SERVER_URL = process.env.MCP_SERVER_URL || 'http://localhost:3001/mcp';
@@ -14,6 +14,8 @@ const MCP_DATABASE = process.env.MCP_DATABASE || 'mmm_AI';
 // "atlas": MongoDB's Atlas Managed MCP server (OAuth client credentials). See docs/RUNBOOK.md.
 const MCP_MODE = process.env.MCP_MODE === 'atlas' ? 'atlas' : 'self-hosted';
 const ATLAS_MCP_PROTOCOL = '2025-11-25';
+const ATLAS_PROJECT_ID = process.env.ATLAS_PROJECT_ID;
+const ATLAS_CLUSTER_NAME = process.env.ATLAS_CLUSTER_NAME;
 const { getLlmConfig } = require('./llm');
 const llm = getLlmConfig();
 const OPENAI_MODEL = llm.model;
@@ -101,8 +103,20 @@ async function initSession(signal) {
   return sessionId;
 }
 
+// Last line of defence: whatever calls callMcp, only the connect step and the four read tools ever leave the backend, so a bug
+// upstream cannot reach a write, Atlas admin or other-database tool on the (project-wide) managed server.
+const CONNECT_TOOLS = new Set(['connect', 'remote-atlas-connect']);
+
 async function callMcp(sessionId, toolName, args, signal) {
-  // console.log('[agent] calling MCP tool', toolName, 'args:', args);
+  if (!CONNECT_TOOLS.has(toolName) && !ALLOWED_TOOLS.has(toolName)) {
+    throw new Error(`MCP tool not permitted: ${toolName}`);
+  }
+  if (toolName === 'remote-atlas-connect' && (args?.clusterName !== ATLAS_CLUSTER_NAME || args?.projectId !== ATLAS_PROJECT_ID)) {
+    throw new Error('MCP cluster not permitted: only the configured Atlas project and cluster may be used.');
+  }
+  if (ALLOWED_TOOLS.has(toolName) && args?.database !== undefined && args.database !== MCP_DATABASE) {
+    throw new Error(`MCP database not permitted: ${args.database}`);
+  }
   const authHeaders = await getMcpAuthHeaders(signal);
   const res = await fetch(MCP_SERVER_URL, {
     method: 'POST',
@@ -163,9 +177,15 @@ async function callMcp(sessionId, toolName, args, signal) {
 
 async function ensureConnect(sessionId, signal) {
   if (MCP_MODE === 'atlas') {
-    // TODO(phase 0 spike): the managed server uses `remote-atlas-connect` and its own connection model. Fill this in from what
-    // `node scripts/atlas-mcp-spike.mjs` shows (tool arguments, and whether data tools take a connection handle).
-    throw new Error('MCP_MODE=atlas: the Atlas connect step is not implemented yet (run the Phase 0 spike).');
+    // The managed server connects to a cluster of the project with `remote-atlas-connect` and returns a connectionId that every
+    // data tool takes (structuredContent.connectionId). Project and cluster are fixed by configuration, never by the model.
+    if (!ATLAS_PROJECT_ID || !ATLAS_CLUSTER_NAME) throw new Error('ATLAS_PROJECT_ID and ATLAS_CLUSTER_NAME are required when MCP_MODE=atlas.');
+    const connected = await callMcp(sessionId, 'remote-atlas-connect', { projectId: ATLAS_PROJECT_ID, clusterName: ATLAS_CLUSTER_NAME }, signal);
+    const connectedText = (connected?.content || []).map((c) => c?.text || '').join(' ');
+    if (connected?.isError) throw new Error(`MCP connect failed: ${connectedText.slice(0, 300)}`);
+    const id = extractConnectionId(connected);
+    if (!id) throw new Error('MCP connect returned no connectionId.');
+    return id;
   }
   if (!MCP_CONNECTION_STRING) {
     throw new Error('MDB_MCP_CONNECTION_STRING is not configured.');
@@ -462,13 +482,13 @@ async function runAgentStream({ prompt, threadId = null, runId = null, parentRun
         try {
           let mcpResult;
           if (tool === 'aggregate') {
-            mcpResult = await callTool(tool, { database: args.database || MCP_DATABASE, collection, pipeline: pipeline || [] });
+            mcpResult = await callTool(tool, boundCall(tool, { database: args.database || MCP_DATABASE, collection, pipeline: pipeline || [] }, { atlas: MCP_MODE === 'atlas' }));
           } else if (tool === 'find') {
-            mcpResult = await callTool(tool, { database: args.database || MCP_DATABASE, collection, filter: filter || {}, projection: projection || {}, limit });
+            mcpResult = await callTool(tool, boundCall(tool, { database: args.database || MCP_DATABASE, collection, filter: filter || {}, projection: projection || {}, limit }, { atlas: MCP_MODE === 'atlas' }));
           } else if (tool === 'count') {
-            mcpResult = await callTool(tool, { database: args.database || MCP_DATABASE, collection, query: filter || {}, limit });
+            mcpResult = await callTool(tool, boundCall(tool, { database: args.database || MCP_DATABASE, collection, query: filter || {}, limit }, { atlas: MCP_MODE === 'atlas' }));
           } else if (tool === 'list-collections') {
-            mcpResult = await callTool(tool, { database: args.database || MCP_DATABASE });
+            mcpResult = filterListCollections(await callTool(tool, { database: args.database || MCP_DATABASE }));
           } else {
             mcpResult = { content: [{ type: 'text', text: `Unsupported tool ${tool}` }], isError: true };
           }

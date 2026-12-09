@@ -58,6 +58,8 @@ module "runtime" {
   sa_emails         = module.iam.emails
   vpc_connector_id  = "projects/${var.project_id}/locations/${var.region}/connectors/mmm-fe-vpc-connector"
   mcp_mode          = var.mcp_mode
+  atlas_project_id  = var.atlas_project_id
+  atlas_cluster     = var.atlas_cluster_name
   atlas_mcp_secrets = var.mcp_mode == "atlas" ? module.atlas_mcp[0].secret_names : {}
   depends_on        = [module.secrets, module.atlas_mcp]
 }

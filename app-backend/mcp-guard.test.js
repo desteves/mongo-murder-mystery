@@ -64,3 +64,41 @@ describe('mcp-guard: what the agent may ask the data server', () => {
     expect(checkToolCall({}).ok).toBe(false);
   });
 });
+
+describe('boundCall', () => {
+  const { boundCall, MAX_DOCUMENTS } = require('./mcp-guard');
+  test('find is limited to 100 documents and never below 1', () => {
+    expect(boundCall('find', { limit: 5000 }).limit).toBe(MAX_DOCUMENTS);
+    expect(boundCall('find', {}).limit).toBe(MAX_DOCUMENTS);
+    expect(boundCall('find', { limit: 0 }).limit).toBe(1);
+    expect(boundCall('find', { limit: 7 }).limit).toBe(7);
+  });
+  test('aggregate gets a trailing $limit and does not mutate the input', () => {
+    const pipeline = [{ $match: {} }];
+    expect(boundCall('aggregate', { pipeline }).pipeline).toEqual([{ $match: {} }, { $limit: MAX_DOCUMENTS }]);
+    expect(pipeline).toHaveLength(1);
+  });
+  test('count loses limit; the byte cap is only added for atlas find/aggregate', () => {
+    expect(boundCall('count', { query: {}, limit: 3 })).toEqual({ query: {} });
+    expect(boundCall('find', {}, { atlas: true }).responseBytesLimit).toBe(1_000_000);
+    expect(boundCall('find', {}).responseBytesLimit).toBeUndefined();
+    expect(boundCall('count', {}, { atlas: true }).responseBytesLimit).toBeUndefined();
+  });
+});
+
+describe('filterListCollections', () => {
+  const { filterListCollections } = require('./mcp-guard');
+  test('hides agent_memory and any non-game collection from the model', () => {
+    const out = filterListCollections({
+      content: [{ type: 'text', text: 'crime, agent_memory' }],
+      structuredContent: { collections: [{ name: 'crime' }, { name: 'agent_memory' }, { name: 'person' }, { name: 'other' }] },
+    });
+    expect(out.structuredContent.collections).toEqual([{ name: 'crime' }, { name: 'person' }]);
+    expect(JSON.stringify(out)).not.toMatch(/agent_memory|other/);
+  });
+  test('falls back to the fixed game list when the server answers in an unknown shape', () => {
+    const out = filterListCollections({ content: [{ type: 'text', text: 'agent_memory' }] });
+    expect(JSON.stringify(out)).not.toMatch(/agent_memory/);
+    expect(out.structuredContent.collections).toHaveLength(4);
+  });
+});

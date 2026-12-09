@@ -205,6 +205,8 @@ Set `MCP_MODE=atlas` to send the agent's data calls to MongoDB's hosted MCP serv
 | `MCP_SERVER_URL` | `https://mcp.mongodb.com` in atlas mode |
 | `ATLAS_MCP_CLIENT_ID` | Ingress service account id of the MCP configuration (Terraform output `client_id`) |
 | `ATLAS_MCP_CLIENT_SECRET` | Its client secret (returned by Atlas once; kept in Secret Manager) |
+| `ATLAS_PROJECT_ID` | Atlas project that holds the game cluster (24 hex characters) |
+| `ATLAS_CLUSTER_NAME` | Cluster to connect to with `remote-atlas-connect` (production: `atlas`) |
 | `ATLAS_TOKEN_URL` | Optional; defaults to `https://cloud.mongodb.com/api/oauth/token` |
 
 The agent's data boundary (database `mmm_AI`, the four game collections, read-only pipeline stages) is enforced in code by

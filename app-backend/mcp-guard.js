@@ -80,4 +80,36 @@ function checkToolCall(args, { database = 'mmm_AI' } = {}) {
   return { ok: true };
 }
 
-module.exports = { checkToolCall, GAME_COLLECTIONS, ALLOWED_TOOLS, ALLOWED_STAGES };
+// Result bounds the self-hosted server applied itself (max 100 documents and a byte cap per query). The managed server's own
+// bounds are not documented, so they are enforced here: find is limited, aggregate gets a trailing $limit, and both carry a byte cap.
+const MAX_DOCUMENTS = 100;
+const MAX_RESPONSE_BYTES = 1_000_000;
+
+/** Returns the tool arguments with the result bounds applied. `args` are the already-validated call arguments. */
+function boundCall(tool, args, { atlas = false } = {}) {
+  const bounded = { ...args };
+  if (tool === 'find') {
+    const asked = Number.isInteger(args.limit) ? args.limit : MAX_DOCUMENTS;
+    bounded.limit = Math.min(Math.max(asked, 1), MAX_DOCUMENTS);
+  } else {
+    delete bounded.limit; // only find takes a limit
+  }
+  if (tool === 'aggregate') bounded.pipeline = [...(args.pipeline || []), { $limit: MAX_DOCUMENTS }];
+  if (atlas && (tool === 'find' || tool === 'aggregate')) bounded.responseBytesLimit = MAX_RESPONSE_BYTES;
+  return bounded;
+}
+
+/** list-collections answers with the game collections only (the managed server also lists agent_memory and any other collection). */
+function filterListCollections(result) {
+  const listed = result?.structuredContent?.collections;
+  const names = Array.isArray(listed)
+    ? listed.map((c) => (typeof c === 'string' ? c : c?.name)).filter((name) => GAME_COLLECTIONS.has(name))
+    : [...GAME_COLLECTIONS];
+  return {
+    isError: Boolean(result?.isError),
+    content: [{ type: 'text', text: `Found ${names.length} collections in the requested database: ${names.join(', ')}.` }],
+    structuredContent: { collections: names.map((name) => ({ name })) },
+  };
+}
+
+module.exports = { filterListCollections, boundCall, MAX_DOCUMENTS, MAX_RESPONSE_BYTES, checkToolCall, GAME_COLLECTIONS, ALLOWED_TOOLS, ALLOWED_STAGES };

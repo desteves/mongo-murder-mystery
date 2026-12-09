@@ -11,6 +11,14 @@ variable "mcp_mode" {
   type    = string
   default = "self-hosted"
 }
+variable "atlas_project_id" {
+  type    = string
+  default = ""
+}
+variable "atlas_cluster" {
+  type    = string
+  default = "atlas"
+}
 # env name => Secret Manager secret id, for the Atlas Managed MCP credentials (empty unless mcp_mode is "atlas")
 variable "atlas_mcp_secrets" {
   type    = map(string)
@@ -159,6 +167,13 @@ resource "google_cloud_run_v2_service" "backend" {
       env {
         name  = "MCP_MODE"
         value = var.mcp_mode
+      }
+      dynamic "env" {
+        for_each = var.mcp_mode == "atlas" ? { ATLAS_PROJECT_ID = var.atlas_project_id, ATLAS_CLUSTER_NAME = var.atlas_cluster } : {}
+        content {
+          name  = env.key
+          value = env.value
+        }
       }
       env {
         name  = "OPENAI_MODEL"

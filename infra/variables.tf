@@ -68,6 +68,12 @@ variable "atlas_project_id" {
   description = "Atlas project (24 hex characters) that holds the game cluster. Empty = the Atlas MCP configuration is not managed yet."
 }
 
+variable "atlas_cluster_name" {
+  type        = string
+  default     = "atlas"
+  description = "Name of the Atlas cluster that holds mmm_AI; the backend connects to it through the managed MCP server."
+}
+
 variable "atlas_mcp_roles" {
   type        = set(string)
   default     = ["GROUP_DATA_ACCESS_READ_ONLY"]

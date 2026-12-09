@@ -54,7 +54,17 @@ Terraform creates the secret containers and grants access; add values out of ban
 ## Conventions (from the playground repo)
 - Never write a plan file inside the repo; keep plans in `$TMPDIR`. `*.tfstate`, `*.tfplan`, `*.tfvars` are git-ignored.
 - `terraform fmt -recursive` before committing; `plan` before every `apply`.
-- State is local by default; switch to a GCS backend (commented in `versions.tf`) before sharing.
+- State lives in the private GCS bucket `diana-438818-mmm-tfstate` (versioned, public access prevented, uniform bucket-level
+  access). It contains the Atlas MCP client secret: keep the bucket's IAM to the people who run Terraform.
+
+### Remote state (one time)
+```bash
+gcloud storage buckets create gs://diana-438818-mmm-tfstate --project=diana-438818 --location=us-central1 \
+  --uniform-bucket-level-access --public-access-prevention
+gcloud storage buckets update gs://diana-438818-mmm-tfstate --versioning
+cd infra && terraform init -migrate-state     # answer "yes" to copy the local state
+```
+Afterwards delete the local `terraform.tfstate*` files (they still hold the old copy).
 
 
 ## Atlas Managed MCP (replacing `mmm-mcp`)

@@ -83,8 +83,28 @@ const tools = list?.result?.tools || [];
 console.log(`\n${tools.length} tools (* = required argument):`);
 for (const tool of tools) console.log(`  ${tool.name}(${summarize(tool.inputSchema)})`);
 
-const [, verb, name, args] = process.argv;
-if (verb === 'call' && name) {
+const [, , verb, name, args] = process.argv;
+const call = (tool, toolArgs) => rpc(accessToken, 'tools/call', { name: tool, arguments: toolArgs });
+const show = (label, result) => console.log(`\n${label}:\n${JSON.stringify(result?.result ?? result, null, 2).slice(0, 1500)}`);
+if (verb === 'probe') {
+  // probe [clusterName]: list clusters, connect, then read the game data and try the solution collection (the server allows it; the backend guard must not).
+  const projectId = process.env.ATLAS_PROJECT_ID;
+  if (!projectId) throw new Error('Set ATLAS_PROJECT_ID.');
+  const clusters = await call('atlas-list-clusters', { projectId });
+  show('atlas-list-clusters', clusters);
+  const text = JSON.stringify(clusters?.result ?? '');
+  const clusterName = name || (text.match(/Cluster Name[^A-Za-z0-9]*([A-Za-z0-9_-]+)/i) || [])[1];
+  if (!clusterName) throw new Error('Could not read a cluster name: rerun as  probe <clusterName>');
+  const connected = await call('remote-atlas-connect', { projectId, clusterName });
+  show(`remote-atlas-connect ${clusterName}`, connected);
+  const connectionId = connected?.result?.structuredContent?.connectionId;
+  console.log('\nconnectionId found:', !!connectionId, connectionId ? `(length ${connectionId.length})` : '');
+  if (connectionId) {
+    show('list-collections mmm_AI', await call('list-collections', { connectionId, database: 'mmm_AI' }));
+    show('find mmm_AI.crime', await call('find', { connectionId, database: 'mmm_AI', collection: 'crime', filter: {}, limit: 1 }));
+    show('count mmm.solution (server-side reachability, must be blocked by our guard)', await call('count', { connectionId, database: 'mmm', collection: 'solution' }));
+  }
+} else if (verb === 'call' && name) {
   const result = await rpc(accessToken, 'tools/call', { name, arguments: args ? JSON.parse(args) : {} });
   console.log(`\ncall ${name}:`);
   console.log(JSON.stringify(result?.result ?? result, null, 2).slice(0, 4000));
