@@ -7,12 +7,23 @@ variable "enable_grove" { type = bool }
 variable "grove_model" { type = string }
 variable "sa_emails" { type = map(string) }
 variable "vpc_connector_id" { type = string }
+variable "mcp_mode" {
+  type    = string
+  default = "self-hosted"
+}
+# env name => Secret Manager secret id, for the Atlas Managed MCP credentials (empty unless mcp_mode is "atlas")
+variable "atlas_mcp_secrets" {
+  type    = map(string)
+  default = {}
+}
 
 locals {
   image_base = "${var.region}-docker.pkg.dev/${var.project_id}/cloud-run-source-deploy/mongo-murder-mystery"
   # Cloud Run's stable URL form (project-number based).
   be_url  = "https://mmm-be-${var.project_number}.${var.region}.run.app"
   mcp_url = "https://mmm-mcp-${var.project_number}.${var.region}.run.app/mcp"
+  # Atlas Managed MCP is a hosted endpoint: no Cloud Run service, no invoker IAM, no ID token.
+  atlas_mcp_url = "https://mcp.mongodb.com"
 
   backend_secret_env = merge(
     {
@@ -26,7 +37,8 @@ locals {
       MDB_MCP_CONNECTION_STRING = "mmm-be-mdb-mcp-connection-string"
       INTERNAL_API_KEY          = "mmm-be-internal-api-key"
     },
-    var.enable_grove ? { GROVE_API_KEY = "mmm-be-grove-api-key" } : {}
+    var.enable_grove ? { GROVE_API_KEY = "mmm-be-grove-api-key" } : {},
+    var.mcp_mode == "atlas" ? var.atlas_mcp_secrets : {}
   )
 }
 
@@ -142,7 +154,11 @@ resource "google_cloud_run_v2_service" "backend" {
       }
       env {
         name  = "MCP_SERVER_URL"
-        value = local.mcp_url
+        value = var.mcp_mode == "atlas" ? local.atlas_mcp_url : local.mcp_url
+      }
+      env {
+        name  = "MCP_MODE"
+        value = var.mcp_mode
       }
       env {
         name  = "OPENAI_MODEL"

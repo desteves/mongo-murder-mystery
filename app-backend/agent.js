@@ -3,11 +3,17 @@ const { GoogleAuth } = require('google-auth-library');
 const logger = require('./logger');
 const { storeConversation, getRecentContext } = require('./memory');
 const { events, truncate, newId } = require('./agui');
+const { checkToolCall, ALLOWED_TOOLS } = require('./mcp-guard');
+const { getSharedTokenProvider } = require('./atlas-mcp-auth');
 
 const MCP_SERVER_URL = process.env.MCP_SERVER_URL || 'http://localhost:3001/mcp';
 const MCP_ID_TOKEN_AUDIENCE = process.env.MCP_ID_TOKEN_AUDIENCE || MCP_SERVER_URL;
 const MCP_CONNECTION_STRING = process.env.MDB_MCP_CONNECTION_STRING || process.env.MCP_CONNECTION_STRING;
 const MCP_DATABASE = process.env.MCP_DATABASE || 'mmm_AI';
+// "self-hosted": the private mmm-mcp Cloud Run service (Google ID token, `connect` with a connection string).
+// "atlas": MongoDB's Atlas Managed MCP server (OAuth client credentials). See docs/RUNBOOK.md.
+const MCP_MODE = process.env.MCP_MODE === 'atlas' ? 'atlas' : 'self-hosted';
+const ATLAS_MCP_PROTOCOL = '2025-11-25';
 const { getLlmConfig } = require('./llm');
 const llm = getLlmConfig();
 const OPENAI_MODEL = llm.model;
@@ -18,7 +24,7 @@ if (!openaiApiKey) {
   logger.warn({ missing: llm.missing, provider: llm.provider }, 'LLM API key is missing. Agent endpoint will reject requests.');
 }
 
-if (!MCP_CONNECTION_STRING) {
+if (MCP_MODE !== 'atlas' && !MCP_CONNECTION_STRING) {
   logger.warn('MCP connection string is missing. Set MDB_MCP_CONNECTION_STRING.');
 }
 
@@ -44,7 +50,11 @@ const shouldUseIdToken = () => {
 const toPlainHeaders = (headers) =>
   (typeof Headers !== 'undefined' && headers instanceof Headers ? Object.fromEntries(headers.entries()) : { ...headers });
 
-async function getMcpAuthHeaders() {
+async function getMcpAuthHeaders(signal) {
+  if (MCP_MODE === 'atlas') {
+    const token = await getSharedTokenProvider().getToken(signal);
+    return { Authorization: `Bearer ${token}`, 'MCP-Protocol-Version': ATLAS_MCP_PROTOCOL };
+  }
   if (!MCP_SERVER_URL || !shouldUseIdToken()) return {};
   if (!mcpAuthClientPromise) {
     mcpAuthClientPromise = auth.getIdTokenClient(MCP_ID_TOKEN_AUDIENCE);
@@ -58,7 +68,7 @@ async function getMcpAuthHeaders() {
 }
 
 async function initSession(signal) {
-  const authHeaders = await getMcpAuthHeaders();
+  const authHeaders = await getMcpAuthHeaders(signal);
   logger.info({ url: MCP_SERVER_URL }, 'Initializing MCP session');
   const res = await fetch(MCP_SERVER_URL, {
     method: 'POST',
@@ -93,7 +103,7 @@ async function initSession(signal) {
 
 async function callMcp(sessionId, toolName, args, signal) {
   // console.log('[agent] calling MCP tool', toolName, 'args:', args);
-  const authHeaders = await getMcpAuthHeaders();
+  const authHeaders = await getMcpAuthHeaders(signal);
   const res = await fetch(MCP_SERVER_URL, {
     method: 'POST',
     signal,
@@ -152,6 +162,11 @@ async function callMcp(sessionId, toolName, args, signal) {
 }
 
 async function ensureConnect(sessionId, signal) {
+  if (MCP_MODE === 'atlas') {
+    // TODO(phase 0 spike): the managed server uses `remote-atlas-connect` and its own connection model. Fill this in from what
+    // `node scripts/atlas-mcp-spike.mjs` shows (tool arguments, and whether data tools take a connection handle).
+    throw new Error('MCP_MODE=atlas: the Atlas connect step is not implemented yet (run the Phase 0 spike).');
+  }
   if (!MCP_CONNECTION_STRING) {
     throw new Error('MDB_MCP_CONNECTION_STRING is not configured.');
   }
@@ -174,13 +189,8 @@ function extractConnectionId(result) {
   return text.match(/connectionId is "([^"]+)"/)?.[1];
 }
 
-const allowedTools = new Set([
-  'list-databases',
-  'list-collections',
-  'find',
-  'aggregate',
-  'count'
-]);
+// The tools and the data the agent may use are decided in mcp-guard.js (also enforced for every call below).
+const allowedTools = ALLOWED_TOOLS;
 
 function buildToolSchema() {
   return [
@@ -431,12 +441,15 @@ async function runAgentStream({ prompt, threadId = null, runId = null, parentRun
         const shownArgs = JSON.stringify({ tool, database: args.database, collection, filter, projection, limit, pipeline });
         announce('mcp_call', shownArgs.length <= 4000 ? shownArgs : JSON.stringify({ tool, collection }));
 
-        if (!allowedTools.has(tool)) {
-          report(`Tool ${tool} is not allowed.`);
+        // The data boundary: one database, the game collections, read-only stages (see mcp-guard.js).
+        const verdict = checkToolCall(args, { database: MCP_DATABASE });
+        if (!verdict.ok) {
+          logger.warn({ tool, collection, database: args.database, reason: verdict.reason }, 'Agent tool call refused');
+          report(verdict.reason);
           messages.push({
             role: 'tool',
             tool_call_id: toolCall.id,
-            content: [{ type: 'text', text: `Tool ${tool} is not allowed.` }]
+            content: [{ type: 'text', text: verdict.reason }]
           });
           continue;
         }
@@ -454,7 +467,7 @@ async function runAgentStream({ prompt, threadId = null, runId = null, parentRun
             mcpResult = await callTool(tool, { database: args.database || MCP_DATABASE, collection, filter: filter || {}, projection: projection || {}, limit });
           } else if (tool === 'count') {
             mcpResult = await callTool(tool, { database: args.database || MCP_DATABASE, collection, query: filter || {}, limit });
-          } else if (tool === 'list-collections' || tool === 'list-databases') {
+          } else if (tool === 'list-collections') {
             mcpResult = await callTool(tool, { database: args.database || MCP_DATABASE });
           } else {
             mcpResult = { content: [{ type: 'text', text: `Unsupported tool ${tool}` }], isError: true };

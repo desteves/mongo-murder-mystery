@@ -11,6 +11,7 @@ composed of small modules. **Written against the live project but never planned 
 | `runtime` | Cloud Run: frontend (nginx), backend (Express), MCP (private) + who may invoke them |
 | `network` | Serverless VPC connector, regional external/internal load balancers, NEGs, Cloud Armor policy, IPs |
 | `cicd` | Cloud Build triggers (GitHub push to `main`), including the frontend build-arg fix below |
+| `atlas-mcp` | Atlas Managed MCP configuration (`mongodbatlas` provider) + its credentials in Secret Manager. Created only when `atlas_project_id` is set |
 | `observability` | Email channel, uptime checks, 5xx / crash / downtime alert policies |
 
 Not managed here: Atlas (cluster, users, Private Service Connect endpoints `murder-*`), Cloudflare (DNS, origin
@@ -54,3 +55,19 @@ Terraform creates the secret containers and grants access; add values out of ban
 - Never write a plan file inside the repo; keep plans in `$TMPDIR`. `*.tfstate`, `*.tfplan`, `*.tfvars` are git-ignored.
 - `terraform fmt -recursive` before committing; `plan` before every `apply`.
 - State is local by default; switch to a GCS backend (commented in `versions.tf`) before sharing.
+
+
+## Atlas Managed MCP (replacing `mmm-mcp`)
+Work in progress, never planned or applied. Needs an Atlas service account with Project Owner on the game project, passed through the
+environment (never a file in the repo):
+
+```bash
+export MONGODB_ATLAS_CLIENT_ID=... MONGODB_ATLAS_CLIENT_SECRET=...
+cd infra && terraform init -upgrade && terraform validate
+terraform plan -var atlas_project_id=<24-hex project id> -target=module.atlas_mcp -out="$TMPDIR/atlas-mcp.plan"
+```
+
+Things to confirm on the first run: the resolved `mongodbatlas` provider version has `mongodbatlas_project_mcp_config` and
+`mongodbatlas_project_mcp_config_secret` (pin it in `versions.tf`), and which `roles` value Atlas accepts (`var.atlas_mcp_roles`).
+The client secret is returned only once and ends up in Terraform state: use a restricted, encrypted GCS backend before applying.
+`mcp_mode` stays `self-hosted` until `scripts/atlas-mcp-spike.mjs` and `scripts/agui-live-check.sh` pass against the managed server.

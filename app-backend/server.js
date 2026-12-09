@@ -212,7 +212,9 @@ app.get('/eval', evalLimiter, async (req, res) => {
   }
 });
 
-const requiredAgentEnvs = ['MDB_MCP_CONNECTION_STRING', 'MCP_SERVER_URL'];
+const requiredAgentEnvs = process.env.MCP_MODE === 'atlas'
+  ? ['ATLAS_MCP_CLIENT_ID', 'ATLAS_MCP_CLIENT_SECRET', 'MCP_SERVER_URL']
+  : ['MDB_MCP_CONNECTION_STRING', 'MCP_SERVER_URL'];
 const getMissingAgentEnvs = () => [...getLlmConfig().missing, ...requiredAgentEnvs.filter((key) => !process.env[key])];
 
 // The agent over AG-UI: POST a RunAgentInput, receive a stream of events (see agent-run.js and agui.js).

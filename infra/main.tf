@@ -25,6 +25,19 @@ module "secrets" {
   depends_on       = [module.apis]
 }
 
+# Atlas Managed MCP (replaces the mmm-mcp Cloud Run service). Created only when atlas_project_id is set.
+# First run: terraform apply -target=module.atlas_mcp  (needs MONGODB_ATLAS_CLIENT_ID / MONGODB_ATLAS_CLIENT_SECRET)
+module "atlas_mcp" {
+  count            = var.atlas_project_id == "" ? 0 : 1
+  source           = "./modules/atlas-mcp"
+  project_id       = var.project_id
+  atlas_project_id = var.atlas_project_id
+  backend_sa_email = module.iam.emails["be"]
+  roles            = var.atlas_mcp_roles
+  ip_access_list   = var.atlas_mcp_ip_access_list
+  depends_on       = [module.apis]
+}
+
 module "network" {
   source        = "./modules/network"
   project_id    = var.project_id
@@ -34,17 +47,19 @@ module "network" {
 }
 
 module "runtime" {
-  source           = "./modules/runtime"
-  project_id       = var.project_id
-  project_number   = var.project_number
-  region           = var.region
-  domain           = var.domain
-  agent_model      = var.agent_model
-  enable_grove     = var.enable_grove
-  grove_model      = var.grove_model
-  sa_emails        = module.iam.emails
-  vpc_connector_id = "projects/${var.project_id}/locations/${var.region}/connectors/mmm-fe-vpc-connector"
-  depends_on       = [module.secrets]
+  source            = "./modules/runtime"
+  project_id        = var.project_id
+  project_number    = var.project_number
+  region            = var.region
+  domain            = var.domain
+  agent_model       = var.agent_model
+  enable_grove      = var.enable_grove
+  grove_model       = var.grove_model
+  sa_emails         = module.iam.emails
+  vpc_connector_id  = "projects/${var.project_id}/locations/${var.region}/connectors/mmm-fe-vpc-connector"
+  mcp_mode          = var.mcp_mode
+  atlas_mcp_secrets = var.mcp_mode == "atlas" ? module.atlas_mcp[0].secret_names : {}
+  depends_on        = [module.secrets, module.atlas_mcp]
 }
 
 module "cicd" {

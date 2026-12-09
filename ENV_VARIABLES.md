@@ -193,3 +193,19 @@ The backend automatically validates required environment variables on startup us
 | `GROVE_MODEL` | grove | `gpt-6-luna` | |
 | `GROVE_REASONING_EFFORT` | grove | `none` | gpt-6-luna refuses function tools on chat/completions unless this is `none` |
 | `OPENAI_API_KEY` / `OPENAI_MODEL` / `OPENAI_BASE_URL` | openrouter | none / `openai/gpt-oss-120b:free` / `https://openrouter.ai/api/v1` | free models are limited (~50/day) and guardrail-restricted |
+
+## Atlas Managed MCP (optional, replaces the self-hosted MCP server)
+
+Set `MCP_MODE=atlas` to send the agent's data calls to MongoDB's hosted MCP server (`https://mcp.mongodb.com`) instead of the
+`mmm-mcp` Cloud Run service. The default is `self-hosted`. In atlas mode `MDB_MCP_CONNECTION_STRING` is not used.
+
+| Variable | Description |
+|---|---|
+| `MCP_MODE` | `self-hosted` (default) or `atlas` |
+| `MCP_SERVER_URL` | `https://mcp.mongodb.com` in atlas mode |
+| `ATLAS_MCP_CLIENT_ID` | Ingress service account id of the MCP configuration (Terraform output `client_id`) |
+| `ATLAS_MCP_CLIENT_SECRET` | Its client secret (returned by Atlas once; kept in Secret Manager) |
+| `ATLAS_TOKEN_URL` | Optional; defaults to `https://cloud.mongodb.com/api/oauth/token` |
+
+The agent's data boundary (database `mmm_AI`, the four game collections, read-only pipeline stages) is enforced in code by
+`app-backend/mcp-guard.js` in both modes, because the managed server scopes access to the whole Atlas project.

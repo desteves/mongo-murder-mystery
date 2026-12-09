@@ -214,6 +214,27 @@ describe('POST /agent/run handler: the stream', () => {
     expect(mcpCalls.map((c) => c.tool)).toEqual(['connect']); // nothing reached the database
   });
 
+  test('the solution collection, other databases and joins are refused before they reach the data server', async () => {
+    mockCreate
+      .mockResolvedValueOnce(toolTurn([
+        ['a', { tool: 'find', collection: 'solution' }],
+        ['b', { tool: 'find', database: 'mmm', collection: 'solution' }],
+        ['c', { tool: 'aggregate', collection: 'crime', pipeline: [{ $lookup: { from: 'solution', localField: 'a', foreignField: 'b', as: 'c' } }] }],
+        ['d', { tool: 'list-databases' }],
+      ]))
+      .mockResolvedValueOnce(answer('I cannot read that.'));
+    const evts = parseSse((await run(input())).body);
+    const summary = assertAgUiStream(evts, { terminal: 'RUN_FINISHED' });
+    expect(summary.toolCalls.map((c) => c.result)).toEqual([
+      expect.stringContaining('collections are available'),
+      expect.stringContaining('Only the mmm_AI database'),
+      '$lookup is not allowed.',
+      'Tool list-databases is not allowed.',
+    ]);
+    expect(summary.queries).toEqual([]);
+    expect(mcpCalls.map((c) => c.tool)).toEqual(['connect']); // nothing reached the database
+  });
+
   test('a failing tool call reports a generic result and the run goes on', async () => {
     mcpBehavior = (msg) => (msg.method === 'tools/call' && msg.params.name === 'find' ? mcpFail(500, 'mongodb://secret@internal exploded') : null);
     mockCreate
