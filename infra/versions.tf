@@ -8,11 +8,12 @@ terraform {
     }
   }
 
-  # State is local by default (git-ignored). To share it, create a bucket and uncomment:
-  # backend "gcs" {
-  #   bucket = "<state-bucket>"
-  #   prefix = "mongo-murder-mystery"
-  # }
+  # Remote state in a private, versioned, uniformly-access-controlled GCS bucket (created by hand, see infra/README.md
+  # "Remote state"). Google-managed encryption at rest is on by default.
+  backend "gcs" {
+    bucket = "diana-438818-mmm-tfstate"
+    prefix = "mongo-murder-mystery"
+  }
 }
 
 provider "google" {
