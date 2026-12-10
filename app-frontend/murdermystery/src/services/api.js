@@ -115,6 +115,15 @@ export const apiService = {
   },
 
   /**
+   * Last known status of each service (refreshed by the API at most once an hour)
+   * @returns {Promise<{overall: string, checkedAt: string, services: Array}>}
+   */
+  async getStatus() {
+    const response = await apiClient.get('/status', { timeout: 15000 });
+    return response.data;
+  },
+
+  /**
    * Check API health
    * @returns {Promise<{status: string, timestamp: string}>}
    */

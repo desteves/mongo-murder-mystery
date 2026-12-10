@@ -549,6 +549,7 @@ async function runAgentStream({ prompt, threadId = null, runId = null, parentRun
 
 module.exports = {
   runAgentStream,
+  initSession,
   STEP_LIMIT_REPLY,
   toPlainHeaders,
   extractConnectionId

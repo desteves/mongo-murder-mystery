@@ -6,6 +6,7 @@ const helmet = require('helmet');
 const helpers = require('./helpers');
 const { createAgentRunHandler } = require('./agent-run');
 const { getLlmConfig } = require('./llm');
+const { getStatus } = require('./status');
 const { toEjsonString } = require('./ejson');
 const rateLimit = require('express-rate-limit');
 const connectDB = require('./database');
@@ -29,7 +30,7 @@ app.use(helmet({
 app.use(pinoHttp({
   logger,
   autoLogging: {
-    ignore: (req) => req.url === '/health' || req.url === '/readiness'
+    ignore: (req) => req.url === '/health' || req.url === '/readiness' || req.url === '/status'
   }
 }));
 
@@ -183,6 +184,16 @@ const agentDailyLimiter = rateLimit({
   handler: (_req, res) => {
     res.status(429).json({ err: 'Daily limit for the AI assistant reached. Please try again tomorrow.' });
   },
+});
+
+// Last known status of every moving part, refreshed at most once an hour (see status.js)
+app.get('/status', async (_req, res) => {
+  try {
+    res.set('Cache-Control', 'public, max-age=60').status(200).json(await getStatus());
+  } catch (error) {
+    logger.error({ error: error.message }, 'Status failed');
+    res.status(503).json({ err: 'Status is unavailable right now.' });
+  }
 });
 
 // Generic endpoint to evaluate MongoDB queries from the browser

@@ -1,8 +1,24 @@
 <script setup>
 import WelcomeItem from './WelcomeItem.vue'
+import { ref, computed, onMounted } from 'vue'
 import { withUtm } from '@/lib/utm.js'
+import { apiService } from '@/services/api.js'
 
 const atlasUrl = withUtm('https://www.mongodb.com/cloud/atlas/register')
+const STATE_LABEL = { up: 'Operational', degraded: 'Degraded', down: 'Down', unknown: 'Unknown' }
+const status = ref(null)
+const statusError = ref(false)
+const overall = computed(() => (status.value ? status.value.overall : 'unknown'))
+const checkedAt = computed(() => (status.value ? new Date(status.value.checkedAt).toLocaleString() : ''))
+
+onMounted(async () => {
+  try {
+    status.value = await apiService.getStatus()
+  } catch {
+    statusError.value = true // the API itself is unreachable
+  }
+})
+
 const introCourseUrl = withUtm('https://learn.mongodb.com/learning-paths/introduction-to-mongodb')
 </script>
 
@@ -90,19 +106,55 @@ const introCourseUrl = withUtm('https://learn.mongodb.com/learning-paths/introdu
     </template>
 
     <ul>
-      <li>Three <b>Google Cloud Run</b> services behind Cloudflare, built and deployed by Cloud Build and described in
-        Terraform: the web app (Vue + Vite, served by nginx), the API, and a
+      <li>Three <b>Google Cloud Run</b> services behind Cloudflare, built and deployed by Cloud Build on every merge and
+        described in Terraform: the web app (Vue 3 + Vite, served by nginx), the API, and a
         <a href="https://github.com/mongodb-js/mongodb-mcp-server" target="_blank" rel="noopener noreferrer">MongoDB MCP
-          server</a> that is private and only callable by the API.</li>
-      <li>The API (Node.js, official <code>mongodb</code> driver) talks to a
-        <a :href="atlasUrl" target="_blank" rel="noopener noreferrer">MongoDB Atlas</a> cluster over a private
-        connection. It validates every query against an allowlist before running it, with read-only database users.</li>
-      <li>The AI Track calls a large language model (<code>gpt-6-luna</code> through the Grove gateway). The model can only use a
-        few read-only MongoDB tools exposed by the MCP server, and only on the game data.</li>
+          server</a> that is private: only the API's service account can call it, with a Google ID token. Secrets live in
+        Secret Manager, and every service runs as a non-root user with its own identity.</li>
+      <li><b>Query box (Solo and Walkthrough):</b> the API (Node.js, Express, official <code>mongodb</code> driver) parses your
+        query as EJSON, rejects server-side JavaScript, writes and joins anywhere in it, and runs it against
+        <a :href="atlasUrl" target="_blank" rel="noopener noreferrer">MongoDB Atlas</a> with a read-only database user.
+        Requests are rate limited.</li>
+      <li><b>Two databases, on purpose:</b> <code>mmm</code> holds only the sealed solution, reachable through one
+        restricted check. <code>mmm_AI</code> holds the game data the AI Track may read, plus the short-lived
+        conversation memory and this page's status, which the agent can never read.</li>
+      <li><b>AI Track:</b> the browser talks to the API over <a href="https://docs.ag-ui.com" target="_blank"
+          rel="noopener noreferrer">AG-UI</a> (a streamed HTTP response). The API runs the agent loop against a large
+        language model (<code>gpt-6-luna</code> through the Grove gateway) and forwards only four read-only tools
+        (<code>list-collections</code>, <code>find</code>, <code>aggregate</code>, <code>count</code>) to the MCP server.
+        An allowlist checks each call before and after it leaves the API: game collections only, no joins or writes.</li>
       <li>It is open source (MIT):
         <a href="https://github.com/desteves/mongo-murder-mystery" target="_blank" rel="noopener noreferrer">view the
           project and report issues on GitHub</a>.</li>
     </ul>
+  </WelcomeItem>
+
+  <WelcomeItem>
+    <template #heading>
+      <div id="status">
+        <a href="#status">🚦 System status</a>
+      </div>
+    </template>
+
+    <p v-if="statusError" class="status-note">
+      <span class="dot down" aria-hidden="true"></span>
+      <b>Down.</b> The status service could not be reached, so the game is probably unavailable too.
+    </p>
+    <template v-else>
+      <p class="status-note" role="status">
+        <span class="dot" :class="overall" aria-hidden="true"></span>
+        <b>{{ status ? (overall === 'up' ? 'All systems operational' : STATE_LABEL[overall]) : 'Checking…' }}</b>
+      </p>
+      <ul v-if="status" class="status-list">
+        <li v-for="s in status.services" :key="s.id">
+          <span class="dot" :class="s.state" aria-hidden="true"></span>
+          {{ s.name }}: <b>{{ STATE_LABEL[s.state] }}</b><span v-if="s.detail"> ({{ s.detail }})</span>
+        </li>
+      </ul>
+      <p v-if="status" class="status-note small">
+        Last checked {{ checkedAt }}. Checks run about once an hour and the last known result is shown here.
+      </p>
+    </template>
   </WelcomeItem>
 
   <WelcomeItem>
@@ -156,5 +208,28 @@ ul {
 
 li {
   margin-bottom: 0.4rem;
+}
+
+.status-list {
+  list-style: none;
+  padding-left: 0;
+}
+
+.dot {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  margin-right: 0.4rem;
+  background: #8a8f98;
+}
+
+.dot.up { background: #1a9d4b; }
+.dot.degraded { background: #e0a000; }
+.dot.down { background: #d3322f; }
+
+.status-note.small {
+  font-size: 0.85rem;
+  opacity: 0.8;
 }
 </style>
