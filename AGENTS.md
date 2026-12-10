@@ -40,7 +40,8 @@ terraform -chdir=infra fmt -check -recursive     # plans/applies: see infra/READ
    In the frontend never hand-write it: wrap the URL in `withUtm()` (`src/lib/utm.js`). Static docs carry the literal query string.
    `node scripts/check-utm.mjs` enforces it.
 4. **Security boundaries.** (EJSON can express JavaScript via `{"$code": ...}`: keep `ejson.js::findForbiddenBsonType` in the path of every parsed filter.) The `solution` collection is reachable only through the restricted check in `/eval`; neither the query box
-   nor the agent/MCP may read it. `/eval` rejects server-side JavaScript and write/join operators anywhere in a filter, projection
+   nor the agent/MCP may read it. The agent's own boundary is `app-backend/mcp-guard.js` (tools `list-collections`/`find`/`aggregate`/`count`,
+   database `mmm_AI`, the four game collections only, no `agent_memory`, no `$lookup`/`$out`/`$merge`), enforced before and again inside `callMcp`; keep `mcp-guard.test.js` green. `/eval` rejects server-side JavaScript and write/join operators anywhere in a filter, projection
    or sort (`helpers.js::assertNoForbiddenOperators`, fuzz-tested in `security.fuzz.test.js`). Keep those tests green when touching the parser.
 5. **Runtime dependencies belong in `dependencies`**, not `devDependencies` (images install with `--omit=dev`).
 6. **Hero images are immutable.** `public/hero-<width>.webp` is cached for a year: when the picture changes, use new file names (and update `HelloWorld.vue` and the preload in `index.html`).

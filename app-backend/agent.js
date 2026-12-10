@@ -3,6 +3,7 @@ const { GoogleAuth } = require('google-auth-library');
 const logger = require('./logger');
 const { storeConversation, getRecentContext } = require('./memory');
 const { events, truncate, newId } = require('./agui');
+const { checkToolCall, boundCall, filterListCollections, ALLOWED_TOOLS } = require('./mcp-guard');
 
 const MCP_SERVER_URL = process.env.MCP_SERVER_URL || 'http://localhost:3001/mcp';
 const MCP_ID_TOKEN_AUDIENCE = process.env.MCP_ID_TOKEN_AUDIENCE || MCP_SERVER_URL;
@@ -91,8 +92,17 @@ async function initSession(signal) {
   return sessionId;
 }
 
+// Last line of defence: whatever calls callMcp, only the connect step and the four read tools ever leave the backend, and only
+// for the one allowed database (the model-facing checks live in mcp-guard.js and run first).
+const CONNECT_TOOLS = new Set(['connect']);
+
 async function callMcp(sessionId, toolName, args, signal) {
-  // console.log('[agent] calling MCP tool', toolName, 'args:', args);
+  if (!CONNECT_TOOLS.has(toolName) && !ALLOWED_TOOLS.has(toolName)) {
+    throw new Error(`MCP tool not permitted: ${toolName}`);
+  }
+  if (ALLOWED_TOOLS.has(toolName) && args?.database !== undefined && args.database !== MCP_DATABASE) {
+    throw new Error(`MCP database not permitted: ${args.database}`);
+  }
   const authHeaders = await getMcpAuthHeaders();
   const res = await fetch(MCP_SERVER_URL, {
     method: 'POST',
@@ -174,13 +184,8 @@ function extractConnectionId(result) {
   return text.match(/connectionId is "([^"]+)"/)?.[1];
 }
 
-const allowedTools = new Set([
-  'list-databases',
-  'list-collections',
-  'find',
-  'aggregate',
-  'count'
-]);
+// The tools and the data the agent may use are decided in mcp-guard.js (also enforced for every call below).
+const allowedTools = ALLOWED_TOOLS;
 
 function buildToolSchema() {
   return [
@@ -188,7 +193,7 @@ function buildToolSchema() {
       type: 'function',
       function: {
         name: 'mcp_call',
-        description: 'Call a MongoDB tool via the MCP server. Only Atlas MCP is allowed.',
+        description: 'Call a read-only MongoDB tool on the game data: list-collections, find, aggregate or count.',
         parameters: {
           type: 'object',
           properties: {
@@ -431,12 +436,15 @@ async function runAgentStream({ prompt, threadId = null, runId = null, parentRun
         const shownArgs = JSON.stringify({ tool, database: args.database, collection, filter, projection, limit, pipeline });
         announce('mcp_call', shownArgs.length <= 4000 ? shownArgs : JSON.stringify({ tool, collection }));
 
-        if (!allowedTools.has(tool)) {
-          report(`Tool ${tool} is not allowed.`);
+        // The data boundary: one database, the game collections, read-only stages (see mcp-guard.js).
+        const verdict = checkToolCall(args, { database: MCP_DATABASE });
+        if (!verdict.ok) {
+          logger.warn({ tool, collection, database: args.database, reason: verdict.reason }, 'Agent tool call refused');
+          report(verdict.reason);
           messages.push({
             role: 'tool',
             tool_call_id: toolCall.id,
-            content: [{ type: 'text', text: `Tool ${tool} is not allowed.` }]
+            content: [{ type: 'text', text: verdict.reason }]
           });
           continue;
         }
@@ -449,13 +457,13 @@ async function runAgentStream({ prompt, threadId = null, runId = null, parentRun
         try {
           let mcpResult;
           if (tool === 'aggregate') {
-            mcpResult = await callTool(tool, { database: args.database || MCP_DATABASE, collection, pipeline: pipeline || [] });
+            mcpResult = await callTool(tool, boundCall(tool, { database: args.database || MCP_DATABASE, collection, pipeline: pipeline || [] }));
           } else if (tool === 'find') {
-            mcpResult = await callTool(tool, { database: args.database || MCP_DATABASE, collection, filter: filter || {}, projection: projection || {}, limit });
+            mcpResult = await callTool(tool, boundCall(tool, { database: args.database || MCP_DATABASE, collection, filter: filter || {}, projection: projection || {}, limit }));
           } else if (tool === 'count') {
-            mcpResult = await callTool(tool, { database: args.database || MCP_DATABASE, collection, query: filter || {}, limit });
-          } else if (tool === 'list-collections' || tool === 'list-databases') {
-            mcpResult = await callTool(tool, { database: args.database || MCP_DATABASE });
+            mcpResult = await callTool(tool, boundCall(tool, { database: args.database || MCP_DATABASE, collection, query: filter || {}, limit }));
+          } else if (tool === 'list-collections') {
+            mcpResult = filterListCollections(await callTool(tool, { database: args.database || MCP_DATABASE }));
           } else {
             mcpResult = { content: [{ type: 'text', text: `Unsupported tool ${tool}` }], isError: true };
           }

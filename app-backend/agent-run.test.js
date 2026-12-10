@@ -214,6 +214,58 @@ describe('POST /agent/run handler: the stream', () => {
     expect(mcpCalls.map((c) => c.tool)).toEqual(['connect']); // nothing reached the database
   });
 
+  test('the solution collection, other databases and joins are refused before they reach the data server', async () => {
+    mockCreate
+      .mockResolvedValueOnce(toolTurn([
+        ['a', { tool: 'find', collection: 'solution' }],
+        ['b', { tool: 'find', database: 'mmm', collection: 'solution' }],
+        ['c', { tool: 'aggregate', collection: 'crime', pipeline: [{ $lookup: { from: 'solution', localField: 'a', foreignField: 'b', as: 'c' } }] }],
+        ['d', { tool: 'list-databases' }],
+      ]))
+      .mockResolvedValueOnce(answer('I cannot read that.'));
+    const evts = parseSse((await run(input())).body);
+    const summary = assertAgUiStream(evts, { terminal: 'RUN_FINISHED' });
+    expect(summary.toolCalls.map((c) => c.result)).toEqual([
+      expect.stringContaining('collections are available'),
+      expect.stringContaining('Only the mmm_AI database'),
+      '$lookup is not allowed.',
+      'Tool list-databases is not allowed.',
+    ]);
+    expect(summary.queries).toEqual([]);
+    expect(mcpCalls.map((c) => c.tool)).toEqual(['connect']); // nothing reached the database
+  });
+
+  test('agent_memory (other players\' conversations) cannot be read, and list-collections hides it', async () => {
+    mcpBehavior = (msg) => {
+      if (msg.method !== 'tools/call' || msg.params.name !== 'list-collections') return null;
+      mcpCalls.push({ tool: 'list-collections', args: msg.params.arguments });
+      return mcpOk({ jsonrpc: '2.0', id: msg.id, result: {
+        content: [{ type: 'text', text: 'crime, agent_memory' }],
+        structuredContent: { collections: [{ name: 'crime' }, { name: 'agent_memory' }, { name: 'person' }] },
+      } });
+    };
+    mockCreate
+      .mockResolvedValueOnce(toolTurn([
+        ['a', { tool: 'find', collection: 'agent_memory' }],
+        ['b', { tool: 'list-collections' }],
+      ]))
+      .mockResolvedValueOnce(answer('Done.'));
+    const evts = parseSse((await run(input())).body);
+    const summary = assertAgUiStream(evts, { terminal: 'RUN_FINISHED' });
+    expect(summary.toolCalls[0].result).toEqual(expect.stringContaining('collections are available'));
+    expect(summary.toolCalls[1].result).not.toMatch(/agent_memory/);
+    expect(summary.toolCalls[1].result).toMatch(/crime/);
+    expect(mcpCalls.map((c) => c.tool)).toEqual(['connect', 'list-collections']); // the find never reached the data server
+  });
+
+  test('find is bounded to 100 documents before it reaches the data server', async () => {
+    mockCreate
+      .mockResolvedValueOnce(toolTurn([['a', { tool: 'find', collection: 'crime', limit: 100000 }]]))
+      .mockResolvedValueOnce(answer('Done.'));
+    await run(input());
+    expect(mcpCalls.find((c) => c.tool === 'find').args.limit).toBe(100);
+  });
+
   test('a failing tool call reports a generic result and the run goes on', async () => {
     mcpBehavior = (msg) => (msg.method === 'tools/call' && msg.params.name === 'find' ? mcpFail(500, 'mongodb://secret@internal exploded') : null);
     mockCreate
