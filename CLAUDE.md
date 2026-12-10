@@ -28,7 +28,7 @@ Frontend (Vue/Vite) → Backend API → MongoDB Atlas (read-only)
     - Access: `/eval` endpoint for solution verification only
   - `mmm_AI` database: Game data + AI operational data
     - `crime`, `person`, `gymCheckin`, `socialEventCheckin` collections: **READ** for agent/MCP
-    - `agent_memory` collection: **READ/WRITE** for agent/MCP
+    - `agent_memory` collection: written by the backend only (`memory.js`); the agent/MCP path must **never** read it (it holds other players' conversations). `app-backend/mcp-guard.js` enforces this
     - Vector embeddings collections: **READ/WRITE** for vector search
     - Access: Agent/MCP via `/agent/run` endpoint
     - Used for: AI-assisted investigation, vector search, conversation history
