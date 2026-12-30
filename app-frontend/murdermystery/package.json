@@ -31,7 +31,7 @@
     "@codemirror/search": "^6.7.1",
     "@codemirror/state": "^6.7.1",
     "@codemirror/view": "^6.43.6",
-    "axios": "^1.18.1",
+    "axios": "^1.22.0",
     "prismjs": "^1.30.0",
     "vue": "^3.5.39",
     "vue-router": "^5.1.0"
